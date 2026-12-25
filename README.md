@@ -145,8 +145,11 @@ processmiljö. Inga tjänster installeras automatiskt. Klockslag i databasen
   `g++ -std=c++11 test/control.cpp -o /tmp/golv-test && /tmp/golv-test`.
 * Prova simulerade OneWire- och GPIO-drivrutiner via
   `g++ -std=c++11 -Itest/fakes test/drivers.cpp -o /tmp/golv-drivers && /tmp/golv-drivers`.
-  Båda värdtesterna avbryter vid anrop till vanliga C++ new eller new[].
+  Dessa två värdtester avbryter vid anrop till vanliga C++ new eller new[].
   De mäter inte ESP32:s drivrutiner eller faktisk stackförbrukning.
 
 Lokala standardvärden kan anges i src/zones.local.h enligt src/zones.example.h.
 NVS går före dessa värden. Publicera aldrig lokala filer eller privata byggbilder.
+
+CI kör också test/long_run.cpp med 60 simulerade dygn och kontrollerar att
+installationsbilden innehåller rätt partitioner och exakt samma app som firmware.bin.

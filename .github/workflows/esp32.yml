@@ -17,7 +17,7 @@ jobs:
       - name: Testa reglering och pump
         run: |
           test ! -e src/zones.local.h
-          for test in control drivers; do
+          for test in control drivers long_run; do
             g++ -std=c++11 -Wall -Wextra -pedantic-errors -Itest/fakes "test/$test.cpp" -o "/tmp/$test"
             "/tmp/$test"
           done
