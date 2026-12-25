@@ -1,0 +1,33 @@
+name: ESP32
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testa regleringen
+        run: |
+          test ! -e src/zones.local.h
+          g++ -std=c++11 -Wall -Wextra test/control.cpp -o /tmp/control
+          /tmp/control
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installera PlatformIO
+        run: python -m pip install platformio==6.1.18
+      - name: Bygg bänkprovet
+        run: pio run -e esp32dev
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golvvarme-esp32dev-${{ github.sha }}
+          path: .pio/build/esp32dev/firmware.bin
+          if-no-files-found: error
