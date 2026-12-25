@@ -1,3 +1,4 @@
 .pio/
 src/zones.local.h
 .env
+/firmware.bin
