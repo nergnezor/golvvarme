@@ -136,8 +136,19 @@ void pollSensors(){
     if(!scanning) sample(false);
   }
 }
+#ifdef WITH_MATTER
+bool publishZone(unsigned i){
+  auto mode=cfg.enabled[i]?MatterThermostat::THERMOSTAT_MODE_HEAT:MatterThermostat::THERMOSTAT_MODE_OFF;
+  auto &t=thermostats[i];
+  return t.setHeatingSetpoint(cfg.target[i]) && t.setMode(mode) &&
+         t.getMode()==mode && fabs(t.getHeatingSetpoint()-cfg.target[i])<=0.02;
+}
+#endif
 String statusJSON(){
   JsonDocument d;
+#ifdef WITH_MATTER
+  d["matterReady"]=matterReady;
+#endif
   d["armed"]=armed;d["storage"]=storageOK;d["watchdog"]=watchdogOK;
   d["managed"]=cfg.managed;d["pump"]=out.pump;d["delay"]=cfg.seconds;
   d["ageMs"]=millis()-lastSample;d["nonce"]=nonce;d["overflow"]=extra;
@@ -183,8 +194,7 @@ bool change(JsonDocument &d,bool local){
   if(!save(next))return false;
 #ifdef WITH_MATTER
   if(matterReady){
-    thermostats[i].setHeatingSetpoint(cfg.target[i]);
-    thermostats[i].setMode(cfg.enabled[i]?MatterThermostat::THERMOSTAT_MODE_HEAT:MatterThermostat::THERMOSTAT_MODE_OFF);
+    matterReady=publishZone(i);
   }
 #endif
   return true;
@@ -255,7 +265,7 @@ bool usbCommand(JsonDocument &d){
   if(cmd=="arm" && !armed && d["confirm"]=="ACTIVE_LOW_VERIFIED" && check(cfg,true) &&
      watchdogOK && found==N && !extra && millis()-lastSample<MAX_AGE){
     for(auto &z:zones)if(z.valid<2)return false;
-    if(prefs.putBool("armed",true)!=1)return false;
+    if(prefs.putBytes("zones",&cfg,sizeof cfg)!=sizeof cfg || prefs.putBool("armed",true)!=1)return false;
     initPins();apply(true);armed=true;return true;
   }
   return false;
@@ -283,8 +293,7 @@ void startMatter(){
   }
   Matter.begin();
   for(unsigned i=0;i<N;i++){
-    thermostats[i].setHeatingSetpoint(cfg.target[i]);
-    thermostats[i].setMode(cfg.enabled[i]?MatterThermostat::THERMOSTAT_MODE_HEAT:MatterThermostat::THERMOSTAT_MODE_OFF);
+    if(!publishZone(i))return;
   }
   matterReady=true;
 }
@@ -300,7 +309,7 @@ void syncMatter(){
       next.target[i]=target;next.enabled[i]=enabled;changed=true;
     }
   }
-  if(changed)save(next);
+  if(changed && !save(next))matterReady=false;
 }
 #endif
 void setup(){
@@ -351,6 +360,10 @@ void loop(){
     apply(true);drive();
   }
   pollSensors();usb();
+  static uint32_t lastRetry;
+  if(password.length()>=16 && WiFi.status()!=WL_CONNECTED && millis()-lastRetry>=60000){
+    lastRetry=millis();WiFi.reconnect();
+  }
   if(!online && WiFi.status()==WL_CONNECTED && password.length()>=16){
     Serial.println(WiFi.localIP());
 #ifdef WITH_MATTER

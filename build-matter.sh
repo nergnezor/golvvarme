@@ -1,7 +1,7 @@
 set -eu
 index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core update-index --additional-urls "$index"
-arduino-cli core install esp32:esp32@3.3.7 --additional-urls "$index"
+arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$index"
 arduino-cli lib install OneWire@2.3.8 ArduinoJson@7.4.2
 tmp=$(mktemp -d)
 mkdir "$tmp/floorheat"
