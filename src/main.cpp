@@ -34,7 +34,7 @@ Preferences prefs;
 WebServer server(80);
 OneWire bus(4);
 Outputs out;
-String password, nonce, line;
+String password, nonce, line, labels[N];
 bool armed, configured, online, scanning, storageOK, watchdogOK;
 uint32_t started, lastSample;
 float raw[N];
@@ -148,11 +148,11 @@ String statusJSON(){
   auto rooms=d["zones"].to<JsonArray>();
   for(unsigned i=0;i<N;i++){
     auto z=rooms.add<JsonObject>();
-    z["name"]=zones[i].name;z["id"]=hexId(cfg.rom[i]);
+    z["name"]=labels[i];z["id"]=hexId(cfg.rom[i]);
     z["target"]=cfg.target[i];z["offset"]=cfg.offset[i];
     z["enabled"]=cfg.enabled[i];z["valve"]=out.valve[i];
     z["demand"]=zones[i].demand;z["valid"]=zones[i].valid;
-    z["c"]=raw[i]+cfg.offset[i];
+    z["c"]=zones[i].valid ? raw[i]+cfg.offset[i] : NAN;
   }
   String result;serializeJson(d,result);return result;
 }
@@ -178,6 +178,8 @@ bool change(JsonDocument &d,bool local){
       next.offset[i]=d["offset"].as<float>();
     }
   }
+  if(next.target[i]==cfg.target[i] && next.enabled[i]==cfg.enabled[i] &&
+     next.rom[i]==cfg.rom[i] && next.offset[i]==cfg.offset[i])return true;
   if(!save(next))return false;
 #ifdef WITH_MATTER
   if(matterReady){
@@ -209,7 +211,7 @@ void startWeb(){
   });
   server.begin();online=true;
 }
-bool command(JsonDocument &d){
+bool usbCommand(JsonDocument &d){
   String cmd=d["cmd"]|"";
   if(cmd=="status"){Serial.println(statusJSON());return true;}
   if(cmd=="stop"){
@@ -231,6 +233,14 @@ bool command(JsonDocument &d){
   if(ota)return false;
 #endif
   if(armed || !storageOK)return false;
+  if(cmd=="name" && d["zone"].is<unsigned>()){
+    unsigned i=d["zone"].as<unsigned>()-1;
+    String label=d["name"]|"";
+    if(i>=N || !label.length() || label.length()>40)return false;
+    String key=String("name")+i;
+    if(!prefs.putString(key.c_str(),label))return false;
+    labels[i]=label;return true;
+  }
   if(cmd=="wifi"){
     String ssid=d["ssid"]|"", psk=d["psk"]|"", key=d["admin"]|"";
     if(!ssid.length() || ssid.length()>32 || psk.length()<8 || psk.length()>63 ||
@@ -242,7 +252,7 @@ bool command(JsonDocument &d){
     Settings next=cfg;next.managed=d["managed"].as<bool>();next.seconds=d["seconds"].as<unsigned>();
     return save(next);
   }
-  if(cmd=="arm" && d["confirm"]=="ACTIVE_LOW_VERIFIED" && check(cfg,true) &&
+  if(cmd=="arm" && !armed && d["confirm"]=="ACTIVE_LOW_VERIFIED" && check(cfg,true) &&
      watchdogOK && found==N && !extra && millis()-lastSample<MAX_AGE){
     for(auto &z:zones)if(z.valid<2)return false;
     if(prefs.putBool("armed",true)!=1)return false;
@@ -256,7 +266,7 @@ void usb(){
     char c=Serial.read();
     if(c=='\n'){
       JsonDocument d;
-      bool ok=!overflow && !deserializeJson(d,line) && command(d);
+      bool ok=!overflow && !deserializeJson(d,line) && usbCommand(d);
       Serial.println(ok?"OK":"FEL");line="";overflow=false;
     }else if(line.length()<512)line+=c;
     else overflow=true;
@@ -297,6 +307,8 @@ void setup(){
   Serial.begin(115200);
   storageOK=prefs.begin("floor",false);
   for(unsigned i=0;i<N;i++){
+    String key=String("name")+i;
+    labels[i]=prefs.getString(key.c_str(),zones[i].name);
     cfg.target[i]=zones[i].target;cfg.offset[i]=zones[i].offset;cfg.rom[i]=zones[i].rom;
     cfg.enabled[i]=true;
   }
@@ -308,6 +320,12 @@ void setup(){
   apply(true);
   bool resume=storageOK && check(cfg,true) && prefs.getBool("armed",false);
   if(resume)initPins();
+  esp_reset_reason_t reset=esp_reset_reason();
+  if(reset==ESP_RST_PANIC || reset==ESP_RST_INT_WDT || reset==ESP_RST_TASK_WDT ||
+     reset==ESP_RST_WDT || reset==ESP_RST_BROWNOUT){
+    resume=false;
+    if(storageOK && prefs.getBool("armed",false) && !prefs.putBool("armed",false))storageOK=false;
+  }
   password=prefs.getString("admin","");
   String ssid=prefs.getString("ssid","");
   if(ssid.length() && password.length()>=16){

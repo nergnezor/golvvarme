@@ -2,3 +2,6 @@
 src/zones.local.h
 .env
 /firmware.bin
+/rog6/*.sqlite*
+__pycache__/
+/factory.bin

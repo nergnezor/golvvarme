@@ -9,3 +9,4 @@ cp src/*.h src/main.cpp "$tmp/floorheat/"
 touch "$tmp/floorheat/floorheat.ino"
 arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app --build-property 'build.extra_flags=-DWITH_MATTER' --output-dir "$tmp/out" "$tmp/floorheat"
 cp "$tmp/out/floorheat.ino.bin" firmware.bin
+cp "$tmp/out/floorheat.ino.merged.bin" factory.bin

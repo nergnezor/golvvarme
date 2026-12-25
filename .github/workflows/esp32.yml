@@ -28,14 +28,23 @@ jobs:
         run: |
           pip install platformio==6.1.18
           pio run -e esp32dev
-          cp .pio/build/esp32dev/firmware.bin .
+          dir=.pio/build/esp32dev
+          cp "$dir/firmware.bin" .
+          python -m pip install esptool==4.8.1
+          esptool.py --chip esp32 merge_bin -o factory.bin --flash_mode dio --flash_size 4MB --flash_freq 40m \
+            0x1000 "$dir/bootloader.bin" 0x8000 "$dir/partitions.bin" \
+            0xe000 "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" 0x10000 firmware.bin
       - uses: arduino/setup-arduino-cli@v2
         if: matrix.variant == 'matter'
       - name: Bygg Matter med stor app-partition
         if: matrix.variant == 'matter'
         run: bash build-matter.sh
+      - run: sha256sum firmware.bin factory.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: golvvarme-${{ matrix.variant }}-${{ github.sha }}
-          path: firmware.bin
+          path: |
+            firmware.bin
+            factory.bin
+            SHA256SUMS
           if-no-files-found: error
