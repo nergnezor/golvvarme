@@ -17,8 +17,10 @@ jobs:
       - name: Testa reglering och pump
         run: |
           test ! -e src/zones.local.h
-          g++ -std=c++11 -Wall -Wextra test/control.cpp -o /tmp/control
-          /tmp/control
+          for test in control drivers; do
+            g++ -std=c++11 -Wall -Wextra -pedantic-errors -Itest/fakes "test/$test.cpp" -o "/tmp/$test"
+            "/tmp/$test"
+          done
       - uses: actions/setup-python@v5
         if: matrix.variant == 'standard'
         with:

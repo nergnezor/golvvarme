@@ -6,10 +6,38 @@ använder ±0,5 °C hysteres, 21 °C från början och en mätcykel på cirka 10
 Utgångarna är spärrade vid första start. Programmet är inte ett oberoende
 övertemperaturskydd och har inte provats på den fysiska installationen.
 
+## Arkitektur
+
+Standardbygget kombinerar ESP-IDF och Arduino som komponent i PlatformIO.
+Matter-varianten använder Arduino CLI och ESP-IDF som följer med Arduino-ESP32.
+Arduino hanterar fortfarande delar av nätverksstarten, webbservern, USB och
+respektive OTA- eller Matter-bibliotek. De två externa biblioteken är OneWire
+och ArduinoJson. Inga filer från nickav/na behövs.
+
+| Fil under src | Ansvar |
+|---|---|
+| main.cpp | Start och hantering av USB och nätverk |
+| runtime.h | Statisk FreeRTOS-uppgift, watchdog och lås för ögonblicksbilder |
+| sensors.h | OneWire, asynkron mätning, adress och CRC |
+| control.h, controller.h | Temperaturreglering, datakvalitet och zoninställningar |
+| pump.h, relays.h | Öppningstid och aktivt låga GPIO-utgångar |
+| storage.h, app.h | ESP-IDF NVS och tillämpning av inställningar |
+| network.h, web.h, page.h | Wi-Fi, JSON-API och gränssnitt |
+| usb.h, ota.h, matter_adapter.h | Konfiguration och variantspecifika tjänster |
+
+Regleruppgiften har en statisk stack på 6 KiB och kör ungefär var 50:e ms.
+Mätningarna använder fasta arrayer. En statisk mutex skyddar tillstånd och
+utgångar. Inga OneWire-transaktioner, NVS-skrivningar eller nätverksanrop
+hålls inne i låset. När ett stopp eller en ändring kommer via USB eller webb
+kan förgrundsuppgiften stänga en utgång direkt under samma lås.
+Watchdog övervakar regleruppgiften. En blockerad webbserver ska därmed inte
+starta om temperaturregleringen. Webb, JSON, uppstart och nätverksbibliotek
+kan allokera minne. Den statiska minnesmodellen gäller reglerloopen.
+
 ## Välj bygge
 
 Hämta artefakten för rätt variant under [Actions](https://github.com/nergnezor/golvvarme/actions).
-Båda använder C++ och Arduino-ESP32. Kontrollera processorn och flashstorleken
+Båda använder C++ och samma reglering med ESP-IDF. Kontrollera processorn och flashstorleken
 med esptool före installation. Byggena förutsätter klassisk ESP32 med 4 MB flash.
 
 * **standard** har webb, API och ArduinoOTA. Börja med denna.
@@ -115,6 +143,10 @@ processmiljö. Inga tjänster installeras automatiskt. Klockslag i databasen
 * Matter med Arduino CLI via `bash build-matter.sh`.
 * Testa reglering och pump via
   `g++ -std=c++11 test/control.cpp -o /tmp/golv-test && /tmp/golv-test`.
+* Prova simulerade OneWire- och GPIO-drivrutiner via
+  `g++ -std=c++11 -Itest/fakes test/drivers.cpp -o /tmp/golv-drivers && /tmp/golv-drivers`.
+  Båda värdtesterna avbryter vid anrop till vanliga C++ new eller new[].
+  De mäter inte ESP32:s drivrutiner eller faktisk stackförbrukning.
 
 Lokala standardvärden kan anges i src/zones.local.h enligt src/zones.example.h.
 NVS går före dessa värden. Publicera aldrig lokala filer eller privata byggbilder.

@@ -69,7 +69,7 @@ public:
       relays.prepare(cfg.managed);
     state.armed = resume;
     auto handle = xTaskCreateStaticPinnedToCore(
-        [](void *self) {  static_cast<Runtime  *>(self)->run(); }, "floor-control", sizeof stack,
+        [](void *self) { static_cast<Runtime *>(self)->run(); }, "floor-control", sizeof stack,
         this, 3, stack, &task, tskNO_AFFINITY);
     ESP_ERROR_CHECK(handle ? ESP_OK : ESP_FAIL);
   }
