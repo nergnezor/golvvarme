@@ -5,3 +5,4 @@ src/zones.local.h
 /rog6/*.sqlite*
 __pycache__/
 /factory.bin
+/sdkconfig.esp32dev*
