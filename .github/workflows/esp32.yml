@@ -41,6 +41,7 @@ jobs:
       - name: Bygg Matter med stor app-partition
         if: matrix.variant == 'matter'
         run: bash build-matter.sh
+      - run: python3 test/image.py ${{ matrix.variant }}
       - run: sha256sum firmware.bin factory.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
