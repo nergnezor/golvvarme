@@ -53,11 +53,57 @@ Räkna med att NVS kan innehålla gamla inställningar inklusive driftgodkännan
 efter uppdatering. Stoppa därför utgångarna före uppdatering och håll alla
 laster frånkopplade vid första start eller byte av variant.
 
+## Utvecklingskort med OLED
+
+Bygg med `pio run -e esp32dev-oled`. Den här varianten har samma webbgränssnitt
+och OTA som standardbygget. Använd även OLED-varianten vid OTA.
+
+* SSD1306 128×64 använder GPIO 5 för SDA och GPIO 4 för SCL på adress 0x3C.
+* **Anslut DS18B20 till GPIO 27 på OLED-kortet.** Reläerna har samma GPIO som i standardbygget.
+* Skärmen visar alla fem temperaturkurvor i en gemensam graf.
+  Kurvorna är förskjutna i höjdled från zon 1 överst till zon 5 nederst.
+  Alla kurvor använder samma temperaturskala.
+  Till höger om varje kurva visas aktuell temperatur i °C med börvärdet under.
+  Bilden är vriden 90° moturs från liggande läge.
+* Lågan betyder att kortet har aktiverat zonens ventil och eventuell styrd
+  pump. Kortet mäter inte vattenflödet. I DEMO visas lågan när temperaturen
+  ligger minst 0,5 °C under börvärdet. Demot påverkar inga utgångar.
+* Med riktiga givare sparar kortet 64 värden per zon och tidsintervall i RAM.
+  Punkten längst till höger visar det senaste värdet. Ett avbrott vid
+  provtagningen ger ett glapp i kurvan. Vid omstart börjar historiken om.
+  `--` betyder att ett giltigt mätvärde saknas.
+
+Tryck kort på BOOT för att växla grafen mellan 7, 1 och 3 dygn.
+Aktuellt intervall står bredvid driftläget. Rutan uppe till höger visar
+vad nästa tryck gör. `BOOT > 1D` betyder att nästa tryck visar ett dygn.
+Rutan byter färg när knappen är nedtryckt. Håller du inne knappen i minst
+en sekund behåller du intervallet. EN startar om kortet med sju dygn.
+Släpp BOOT före omstart så att kortet startar programmet.
+
+## Simulerade temperaturer
+
+Skicka `{"cmd":"demo","enabled":true}` via USB i stoppat läge. Kortet sparar
+inställningen. Stäng av med `{"cmd":"demo","enabled":false}`.
+Demot visas bara när regleringen är spärrad, inga givare upptäcks och ingen
+zon har en givaradress. Regleringen och temperaturerna i `/api/status` använder
+alltid riktiga mätvärden.
+
+Webbsidan visar sju dygn från början. Välj 24 timmar eller tre dygn för att
+zooma in. Tryck på ett zonnamn ovanför grafen för att dölja eller visa kurvan.
+Plus och minus ändrar börvärdet med 0,5 °C. Skriv ett värde för att justera
+i steg om 0,1 °C. Sätt alla sparar samma börvärde utan att aktivera en zon.
+
+OLED-skärmen visar DEMO när temperaturerna är simulerade. Den räknar om
+demokurvorna varje minut och har fast kontrast 127.
+
+Kurvorna beräknas från kortets drifttid och börjar om vid omstart.
+`GET /api/demo` ger 169 timvärden per zon i tiondels grader, äldst först.
+
 ## Signaler
 
 | Funktion | GPIO |
 |---|---|
-| OneWire, extern matning | 4 |
+| OneWire, extern matning | 4 (OLED 27) |
 | IN1–IN5 | 18, 19, 21, 22, 23 i ordning |
 | IN6 valfri pump | 25 |
 

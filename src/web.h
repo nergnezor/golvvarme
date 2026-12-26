@@ -16,6 +16,13 @@ String statusJSON() {
   d["matterReady"] = matterReady;
 #endif
   d["armed"] = state.armed;
+  d["demo"] = showDemo(state, demoRequested);
+#ifdef WITH_OLED
+  d["displayFrames"] = displayFrames.load();
+  d["displayLate"] = displayLate.load();
+  d["displayErrors"] = displayErrors.load();
+  d["displayContrast"] = displayContrast.load();
+#endif
   d["storage"] = storageOK;
   d["watchdog"] = state.watchdogOK;
   d["managed"] = cfg.managed;
@@ -48,6 +55,20 @@ String statusJSON() {
   return result;
 }
 bool change(JsonDocument &d, bool local) {
+  if (!local && d["all"].is<bool>() && d["all"].as<bool>()) {
+    if (!d["target"].is<float>() || !targetOK(d["target"].as<float>()))
+      return false;
+    Settings next = cfg;
+    for (float &target : next.target)
+      target = d["target"].as<float>();
+    if (!save(next))
+      return false;
+#ifdef WITH_MATTER
+    for (unsigned i = 0; i < N && matterReady; ++i)
+      matterReady = publishZone(i);
+#endif
+    return true;
+  }
   if (!d["zone"].is<unsigned>())
     return false;
   unsigned i = d["zone"].as<unsigned>() - 1;
@@ -109,6 +130,29 @@ void startWeb() {
   server.on("/api/status", HTTP_GET, [] {
     if (auth())
       server.send(200, "application/json", statusJSON());
+  });
+  server.on("/api/demo", HTTP_GET, [] {
+    if (!auth())
+      return;
+    if (!showDemo(runtime.snapshot(), demoRequested)) {
+      server.send(404);
+      return;
+    }
+    const float end = demoHour();
+    String history;
+    history.reserve(3600);
+    history += '[';
+    for (unsigned i = 0; i < N; ++i) {
+      history += i ? ",[" : "[";
+      for (unsigned h = 0; h <= weekHours; ++h) {
+        if (h)
+          history += ',';
+        history += int(lroundf(10 * demoTemperature(i, end - weekHours + h)));
+      }
+      history += ']';
+    }
+    history += ']';
+    server.send(200, "application/json", history);
   });
   server.on("/api/zone", HTTP_POST, [] {
     if (!auth())

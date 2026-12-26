@@ -1,10 +1,16 @@
 #include "network.h"
 #include "usb.h"
+#ifdef WITH_OLED
+#include "oled.h"
+#endif
 
 void setup() {
   Serial.begin(115200);
   floorctrl::loadSettings();
   floorctrl::startNetwork();
+#ifdef WITH_OLED
+  floorctrl::startDisplay();
+#endif
   Serial.println("Golvvärme | USB JSON 115200");
 }
 

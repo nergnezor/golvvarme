@@ -6,3 +6,5 @@ src/zones.local.h
 __pycache__/
 /factory.bin
 /sdkconfig.esp32dev*
+/managed_components/
+/dependencies.lock

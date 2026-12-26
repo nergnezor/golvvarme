@@ -3,7 +3,13 @@
 #include <cstdint>
 #include <cstring>
 struct OneWire {
-  explicit OneWire(int pin) { assert(pin == 4); }
+  explicit OneWire(int pin) {
+#ifdef WITH_OLED
+    assert(pin == 27);
+#else
+    assert(pin == 4);
+#endif
+  }
   static bool corrupt, missing;
   bool pending = false, returned = false;
   static uint8_t crc8(const uint8_t *p, int n) {

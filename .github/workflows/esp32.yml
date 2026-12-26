@@ -17,10 +17,12 @@ jobs:
       - name: Testa reglering och pump
         run: |
           test ! -e src/zones.local.h
-          for test in control drivers long_run; do
+          for test in control drivers long_run display; do
             g++ -std=c++11 -Wall -Wextra -pedantic-errors -Itest/fakes "test/$test.cpp" -o "/tmp/$test"
             "/tmp/$test"
           done
+          g++ -std=c++11 -DWITH_OLED -Itest/fakes test/drivers.cpp -o /tmp/drivers-oled
+          /tmp/drivers-oled
       - uses: actions/setup-python@v5
         if: matrix.variant == 'standard'
         with:

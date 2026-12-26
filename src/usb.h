@@ -34,6 +34,13 @@ bool usbCommand(JsonDocument &d) {
 #endif
   if (runtime.snapshot().armed || !storageOK)
     return false;
+  if (cmd == "demo" && d["enabled"].is<bool>()) {
+    const bool enable = d["enabled"];
+    if (!prefs.putString("demo", enable ? "1" : "0"))
+      return false;
+    demoRequested = enable;
+    return true;
+  }
   if (cmd == "name" && d["zone"].is<unsigned>()) {
     unsigned i = d["zone"].as<unsigned>() - 1;
     String label = d["name"] | "";

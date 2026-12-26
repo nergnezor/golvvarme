@@ -12,7 +12,11 @@ inline bool validId(uint64_t id) {
   return b[0] == 0x28 && OneWire::crc8(b, 7) == b[7];
 }
 class Sensors {
+#ifdef WITH_OLED
+  OneWire bus{27};
+#else
   OneWire bus{4};
+#endif
   uint32_t started = 0;
   bool scanning = false, first = true;
   float readSensor(uint8_t *a) {

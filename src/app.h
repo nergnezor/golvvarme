@@ -1,6 +1,8 @@
 #pragma once
 #include <Arduino.h>
+#include <atomic>
 #include "storage.h"
+#include "demo.h"
 
 namespace floorctrl {
 // Foreground state is owned by the Arduino loop. Runtime is the only bridge
@@ -10,6 +12,12 @@ static Runtime runtime;
 static Settings cfg;
 static String labels[N], password, nonce;
 static bool storageOK, online;
+static std::atomic<bool> demoRequested{false};
+#ifdef WITH_OLED
+static std::atomic<unsigned> displayFrames{0}, displayLate{0}, displayErrors{0};
+static std::atomic<int> displayContrast{-1};
+#endif
+inline float demoHour() { return esp_timer_get_time() / 3600000000.0f; }
 
 String hexId(uint64_t id) {
   char b[17];
@@ -31,6 +39,7 @@ bool save(const Settings &next) {
 }
 void loadSettings() {
   storageOK = prefs.begin();
+  demoRequested = storageOK && prefs.getString("demo", "0") == "1";
   for (unsigned i = 0; i < N; i++) {
     String key = String("name") + i;
     labels[i] = prefs.getString(key.c_str(), defaults[i].name);
