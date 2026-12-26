@@ -6,7 +6,7 @@ body{background:#10232b;color:#eff8f5;font:17px system-ui;margin:auto;max-width:
 article{background:#203943;border-radius:1rem;padding:1rem;margin:1rem 0}
 input,select,button{font:inherit;border:0;border-radius:.45rem;padding:.45rem;margin:.25rem}
 input[type=number]{width:5rem}button{background:#8ee4b6}small{color:#c6ddd9}
-</style><h1>Golvvärme</h1><p id="state">Hämtar status…</p><main></main>
+</style><h1>Golvvärme</h1><p id="state">Hämtar status…</p><p id="setup" hidden><a style="color:#8ee4b6" href="/install">Ny ägare eller nytt Wi-Fi? Byt hemnätverk här →</a></p><main></main>
 <h2>Givare</h2><pre id="scan"></pre><script>
 const el=s=>document.querySelector(s)
 let key
@@ -14,7 +14,8 @@ async function refresh(){
  try{
  let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
  let s=await r.json();key=s.nonce
- el('#state').textContent=(s.armed?'Drift':'Spärrad')+' · Pump '+(!s.managed?'extern':s.pump?'på':'av')+(s.storage?'':' · Lagringsfel')
+ el("#setup").hidden=!s.localSetup
+ el('#state').textContent=(s.armed?'Drift':'Spärrad')+' · Pump '+(!s.managed?'extern':s.pump?'på':'av')+(s.storage?'':' · Lagringsfel')+(s.reserve?' · Reservnät öppet':'')
  el('#scan').textContent=s.sensors.map(t=>t.id+'  '+(t.c??'Fel')).join('\n')
  s.zones.forEach((z,i)=>{
  let a=el('#z'+i)

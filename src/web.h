@@ -1,5 +1,6 @@
 #pragma once
 #include "app.h"
+#include "owner.h"
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include "page.h"
@@ -8,13 +9,21 @@
 #include "matter_adapter.h"
 #endif
 namespace floorctrl {
-WebServer server(80);
-String statusJSON() {
+
+String statusJSON(bool web = false) {
   const auto state = runtime.snapshot();
   JsonDocument d;
 #ifdef WITH_MATTER
   d["matterReady"] = matterReady;
 #endif
+  d["reserve"] = recovery.active;
+  d["localSetup"] = web && fromReserve();
+#ifdef WITH_MATTER
+  d["variant"] = "matter";
+#else
+  d["variant"] = "standard";
+#endif
+
   d["armed"] = state.armed;
   d["storage"] = storageOK;
   d["watchdog"] = state.watchdogOK;
@@ -92,6 +101,11 @@ bool change(JsonDocument &d, bool local) {
   return true;
 }
 bool auth() {
+  if (fromReserve()) {
+    server.sendHeader("Cache-Control", "no-store");
+    server.sendHeader("X-Frame-Options", "DENY");
+    return true;
+  }
   if (password.length() >= 16 && server.authenticate("admin", password.c_str())) {
     server.sendHeader("Cache-Control", "no-store");
     return true;
@@ -108,7 +122,7 @@ void startWeb() {
   });
   server.on("/api/status", HTTP_GET, [] {
     if (auth())
-      server.send(200, "application/json", statusJSON());
+      server.send(200, "application/json", statusJSON(true));
   });
   server.on("/api/zone", HTTP_POST, [] {
     if (!auth())
@@ -123,8 +137,9 @@ void startWeb() {
       server.send(400, "text/plain", "Ogiltig zon eller inställning");
       return;
     }
-    server.send(200, "application/json", statusJSON());
+    server.send(200, "application/json", statusJSON(true));
   });
+  installRoutes();
   server.begin();
   online = true;
 }

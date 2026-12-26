@@ -1,5 +1,5 @@
 #pragma once
-#include "app.h"
+#include "owner.h"
 #include <ArduinoOTA.h>
 #include <ESPmDNS.h>
 
@@ -8,7 +8,8 @@ bool ota;
 uint32_t otaStart;
 
 bool startOta() {
-  if (!online || ota || runtime.snapshot().armed)
+  if (!online || ota || trial.testing || (WiFi.status() != WL_CONNECTED && !recovery.active) ||
+      runtime.snapshot().armed)
     return false;
   ArduinoOTA.setPassword(password.c_str());
   ArduinoOTA.begin();

@@ -32,6 +32,13 @@ bool usbCommand(JsonDocument &d) {
   if (ota)
     return false;
 #endif
+  if (cmd == "reserve") {
+    if (d["key"].is<const char *>())
+      return setRecoveryKey(d["key"].as<String>());
+    if (d["on"].is<bool>())
+      return d["on"].as<bool>() ? openRecovery() : closeRecovery();
+    return false;
+  }
   if (runtime.snapshot().armed || !storageOK)
     return false;
   if (cmd == "name" && d["zone"].is<unsigned>()) {

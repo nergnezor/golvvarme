@@ -8,6 +8,7 @@
 #endif
 namespace floorctrl {
 void startNetwork() {
+  pinMode(0, INPUT_PULLUP);
   password = prefs.getString("admin", "");
   String ssid = prefs.getString("ssid", ""), psk = prefs.getString("psk", "");
   wifi_config_t profile = {};
@@ -20,23 +21,30 @@ void startNetwork() {
   if (!WiFi.mode(WIFI_STA) || esp_wifi_set_config(WIFI_IF_STA, &profile) != ESP_OK)
     return;
   nonce = hexId(esp_random()) + hexId(esp_random()) + hexId(esp_random());
+  networkReady = nonce.length() == 48;
   esp_wifi_connect();
 }
 void pollNetwork() {
   static uint32_t lastRetry;
-  if (password.length() >= 16 && WiFi.status() != WL_CONNECTED && millis() - lastRetry >= 60000) {
+  static bool servicesStarted;
+  pollRecovery();
+  pollTrial();
+  if (!trial.testing && networkReady && WiFi.status() != WL_CONNECTED &&
+      millis() - lastRetry >= 60000) {
     lastRetry = millis();
     esp_wifi_connect();
   }
-  if (!online && nonce.length() == 48 && WiFi.status() == WL_CONNECTED && password.length() >= 16) {
+  if (!trial.testing && networkReady && !servicesStarted && WiFi.status() == WL_CONNECTED) {
+    servicesStarted = true;
     Serial.println(WiFi.localIP());
 #ifdef WITH_MATTER
     startMatter();
 #else
     MDNS.begin("golvvarme");
 #endif
-    startWeb();
   }
+  if (!online && networkReady && (recovery.active || WiFi.status() == WL_CONNECTED))
+    startWeb();
   if (online)
     server.handleClient();
 #ifdef WITH_MATTER
