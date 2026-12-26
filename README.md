@@ -153,3 +153,70 @@ NVS går före dessa värden. Publicera aldrig lokala filer eller privata byggbi
 
 CI kör också test/long_run.cpp med 60 simulerade dygn och kontrollerar att
 installationsbilden innehåller rätt partitioner och exakt samma app som firmware.bin.
+
+## Ny ägare eller byte av router
+
+Golvvärmen fungerar lokalt även utan router. Ingen app eller inloggning hos
+föregående ägare behövs för reservnätet. En installatör måste först ställa
+in det privata kortet enligt nedan.
+
+1. Låt centralen vara på. Håll BOOT i fem sekunder och släpp. Håll inte
+   knappen vid omstart. Tryck inte på EN.
+2. Skanna första QR-koden på kortet för att ansluta till **Golvvarme-reserv**.
+   Välj att stanna ansluten även om mobilen varnar för att internet saknas.
+3. Skanna andra QR-koden eller öppna http://192.168.4.1 på mobilen.
+   Justera temperaturerna direkt eller välj **Byt hemnätverk**.
+4. Ange namnet och lösenordet till det nya hemnätet på 2,4 GHz. Välj ett
+   nytt separat lösenord till golvvärmen, 16–64 tecken. Användarnamnet är admin.
+   Vänta på bekräftelsen. Vid kanalbyte kan mobilen behöva återanslutas till
+   reservnätet. Det nya nätet sparas först efter att ESP32 fått en IP-adress.
+5. Anslut mobilen till hemnätet och öppna adressen som visas. Stäng reservnätet
+   med BOOT i fem sekunder. Det stängs också efter 15 minuter.
+
+Den som har kortet och åtkomst till det aktiva reservnätet kan ändra temperatur,
+Wi-Fi och administratörslösenord. Håll kortet privat. Reservnätet tillåter en
+mobil åt gången. Använd ett annat subnät än 192.168.4.0/24 i hemnätet.
+Installationssidan använder HTTP på det lösenordsskyddade reservnätet.
+Inga givare, kalibreringar eller driftgodkännanden återställs av nätbytet.
+**Vid ägarbyte** behöver tidigare Matter-kopplingar, behörigheter i Google Home
+och SmartThings samt eventuell extern övervakning hanteras separat.
+Byt även reservnyckeln om det gamla kortet kan finnas kvar hos någon annan.
+
+### Engångsinstallation av kortet
+
+Efter firmwareuppdatering, med ordinarie Wi-Fi redan konfigurerat, kör från en
+dator med Python, pyserial och qrcode. Stäng andra serieprogram och välj rätt
+USB-port. Öppning av USB-porten kan starta om ESP32. Gör detta i serviceläge.
+
+```sh
+python3 tools/owner_card.py /dev/ttyUSB0 ~/golvvarme-kort.html
+```
+
+Verktyget skapar ett slumpmässigt lösenord, skickar det lokalt över USB och
+skapar ett privat A5-kort utanför repot. Skriv ut kortet, provskanna båda
+koderna och förvara det vid centralen. Verktyget ersätter befintlig reservnyckel.
+Vid behov kan nätet öppnas eller stängas från USB med
+`{"cmd":"reserve","on":true}` eller `{"cmd":"reserve","on":false}`.
+Om Wi-Fi-radion är ur funktion finns USB-kommandona fortfarande kvar.
+
+### Uppdatera standardversionen
+
+En push uppdaterar aldrig automatiskt en installerad central. Använd bara
+en betrodd standardartefakt från rätt commit. Packa upp den i en egen katalog.
+Använd Espressifs espota.py från Arduino-ESP32 4.0.0, som frågar efter
+lösenord utan att du behöver lägga det på kommandoraden.
+
+1. Planera ett värmeavbrott. Stoppa via USB med `{"cmd":"stop"}`, kontrollera
+   OK, alla utgångar och `{"cmd":"status"}`. Öppna med `{"cmd":"ota"}`.
+2. Kör inom tre minuter, med rätt adress och lokala sökvägar
+
+```sh
+python3 tools/update.py 192.168.4.1 /sökväg/standard /sökväg/espota.py
+```
+
+Använd enhetens LAN-adress om du uppdaterar via hemnätet. Första gången
+behövs hemnätet eller USB eftersom äldre firmware saknar reservnätet.
+Verktyget kontrollerar checksummor, layout, variant och stoppstatus innan
+det skickar firmware.bin. Checksummorna verifierar inte vem som gjort bygget.
+Efter omstart, verifiera givare, spärr och utgångar enligt USB-avsnittet
+innan du godkänner drift igen. Matter-varianten uppdateras via USB.
