@@ -24,6 +24,13 @@ struct Layout {
 struct Wall {
   uint8_t x1, y1, x2, y2;
 };
+struct Room {
+  int left, top, right, bottom;
+
+  bool contains(Spot p) const {
+    return left < p.x && p.x < right && top < p.y && p.y < bottom;
+  }
+};
 #if __has_include("plan.local.h")
 #include "plan.local.h"
 #else
