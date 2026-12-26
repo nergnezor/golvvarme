@@ -1,5 +1,6 @@
 #pragma once
 #include "demo.h"
+#include "plan.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -19,23 +20,27 @@ inline void dot(Frame &frame, int x, int y, bool on = true) {
 }
 
 inline void label(Frame &frame, int x, int y, const char *text, const uint8_t *font, int scale = 1,
-                  bool inverse = false) {
+                  bool inverse = false, int outputHeight = 0) {
   const int width = font[2], height = font[3];
   const int shift = height == 6 ? 2 : 0;
+  if (!outputHeight)
+    outputHeight = height * scale;
   for (; *text && x < 64; ++text, x += (width + 1) * scale) {
     if (*text < font[4] || *text >= font[4] + font[5])
       continue;
     const auto *glyph = font + 6 + (*text - font[4]) * width;
-    for (int col = 0; col < width * scale; ++col)
-      for (int row = 0; row < height * scale; ++row)
-        if (glyph[col / scale] & (1u << (shift + row / scale)))
+    for (int row = 0; row < outputHeight; ++row) {
+      const int sourceRow = (2 * row + 1) * height / (2 * outputHeight);
+      for (int col = 0; col < width * scale; ++col)
+        if (glyph[col / scale] & (1u << (shift + sourceRow)))
           dot(frame, x + col, y + row, !inverse);
+    }
   }
 }
 
 inline void temperature(char (&text)[8], float t) {
   if (std::isfinite(t))
-    snprintf(text, sizeof text, "%.1f", t);
+    snprintf(text, sizeof text, "%ld", lroundf(t));
   else
     snprintf(text, sizeof text, "--");
 }
@@ -44,11 +49,11 @@ constexpr unsigned spans[] = {7, 1, 3};
 constexpr unsigned spanCount = sizeof spans / sizeof spans[0];
 
 struct GraphButton {
-  unsigned selected = 0;
+  unsigned selected = spanCount;
   bool raw = false, down = false;
   uint32_t changed = 0, pressed = 0;
 
-  unsigned next() const { return (selected + 1) % spanCount; }
+  unsigned next() const { return (selected + 1) % (spanCount + 1); }
 
   void poll(uint32_t now, bool button) {
     if (raw != button) {
@@ -74,8 +79,9 @@ struct Week {
 inline void drawChart(Frame &frame, const Week (&weeks)[N], unsigned days) {
   const int divisions = days == 1 ? 4 : days;
   for (int tick = 1; tick < divisions; ++tick)
-    for (int y = 9; y < 128; y += 7)
-      dot(frame, 6 + (32 * tick + divisions / 2) / divisions, y);
+    for (unsigned i = 0; i < N; ++i)
+      for (int y = 11; y <= 15; y += 4)
+        dot(frame, 2 + (59 * tick + divisions / 2) / divisions, y + 24 * i);
 
   float centers[N]{};
   float range = 2;
@@ -93,12 +99,12 @@ inline void drawChart(Frame &frame, const Week (&weeks)[N], unsigned days) {
     }
   }
 
-  const float scale = 16 / range;
+  const float scale = 6 / range;
   for (unsigned i = 0; i < N; ++i) {
-    const int baseline = 20 + 24 * i;
+    const int baseline = 13 + 24 * i;
     int previous = -1;
     for (int sample = 0; sample < 64; ++sample) {
-      const int x = 6 + (sample * 32 + 31) / 63;
+      const int x = 2 + (sample * 59 + 31) / 63;
       const float value = weeks[i].values[sample];
       if (!std::isfinite(value)) {
         previous = -1;
@@ -162,44 +168,115 @@ inline bool heating(const Controller &state, const History &history, unsigned zo
   return state.out.valve[zone] && (!state.cfg.managed || state.out.pump);
 }
 
-inline void flame(Frame &frame, int top) {
-  constexpr uint8_t rows[] = {8, 12, 14, 46, 127, 119, 99, 54};
-  for (int y = 0; y < 8; ++y)
-    for (int x = 0; x < 7; ++x)
-      if (rows[y] & (64 >> x))
-        dot(frame, 40 + x, top + y);
+inline void heatingBorder(Frame &frame, int top) {
+  for (int x = 2; x <= 61; ++x) {
+    dot(frame, x, top);
+    dot(frame, x, top + 22);
+  }
+  for (int y = 1; y < 22; ++y) {
+    const int inset = y == 1 || y == 21 ? 1 : 0;
+    dot(frame, inset, top + y);
+    dot(frame, 63 - inset, top + y);
+  }
+}
+
+inline void drawFire(Frame &frame, int top, uint32_t now) {
+  const float time = (now % 12000) * (6.2831853f / 12000);
+  for (int side = 0; side < 2; ++side) {
+    for (int tongue = 0; tongue < 3; ++tongue) {
+      const float phase = top + side * 4.1f + tongue * 2.3f;
+      const int base = 4 + 3 * tongue;
+      const int height = 6 + lroundf(2 * sinf(17 * time + phase) + sinf(31 * time - phase));
+      for (int h = 1; h <= height; ++h) {
+        const int sway = lroundf(2.0f * h / height * sinf(13 * time + phase - h * 0.6f));
+        const int radius = h * 2 <= height ? 1 : 0;
+        for (int dx = -radius; dx <= radius; ++dx) {
+          const int x = base + sway + dx;
+          dot(frame, side ? 63 - x : x, top + 22 - h);
+        }
+      }
+      const int rise = (now / 100 + top + 5 * tongue + 7 * side) % 16;
+      if (rise < 9) {
+        const int x = base + lroundf(2 * sinf(9 * time + phase));
+        dot(frame, side ? 63 - x : x, top + 17 - rise);
+      }
+    }
+  }
+}
+
+inline void renderPlan(Frame &frame, const Controller &state, const History &history,
+                       const Layout &layout, const uint8_t *small,
+                       uint32_t now) {
+  for (const auto &wall : walls)
+    for (int x = wall.x1; x <= wall.x2; ++x)
+      for (int y = wall.y1; y <= wall.y2; ++y)
+        dot(frame, x, y);
+
+  for (unsigned i = 0; i < N; ++i) {
+    const auto &p = layout.zones[i];
+    const bool active = heating(state, history, i);
+    for (int y = -6; y <= 6; ++y)
+      for (int x = -8; x <= 8; ++x) {
+        const bool edge = (abs(y) == 6 && abs(x) <= 6) || (abs(x) == 8 && abs(y) <= 4) ||
+                          (abs(y) == 5 && abs(x) == 7);
+        dot(frame, p.x + x, p.y + y, active && edge);
+      }
+    if (active) {
+      const int spark = (now / 170 + i * 3) % 12;
+      for (int x = -6; x <= 6; x += 3)
+        dot(frame, p.x + x, p.y + 7, (spark + x + 12) % 4 < 2);
+    }
+    char text[8];
+    temperature(text, history.weeks[i].values[63]);
+    const int count = strlen(text);
+    if (count > 2)
+      label(frame, p.x - 5, p.y - 2, text, small);
+    else
+      label(frame, p.x - (4 * count - 1), p.y - 5, text, small, 2);
+  }
 }
 
 inline void renderGraphs(Frame &frame, const Controller &state, const History &history,
-                         const GraphButton &button, const uint8_t *large, const uint8_t *small) {
+                         const GraphButton &button, const uint8_t *large, const uint8_t *small,
+                         uint32_t now, const Layout &layout) {
   label(frame, 0, 0, history.demo ? "DEMO" : state.armed ? "DRIFT" : "STOPP", small);
-  const unsigned days = spans[button.selected];
+  const bool plan = button.selected == spanCount;
+  const unsigned days = plan ? 0 : spans[button.selected];
   const char current[] = {char('0' + days), 'D', 0};
-  const char next[] = {char('0' + spans[button.next()]), 'D', 0};
-  label(frame, 22, 0, current, small);
+  const bool nextPlan = button.next() == spanCount;
+  const char next[] = {char('0' + (nextPlan ? 0 : spans[button.next()])), 'D', 0};
+  if (!plan)
+    label(frame, 22, 0, current, small);
   for (int x = 33; x < 64; ++x)
     for (int y = 0; y < 7; ++y)
       dot(frame, x, y, !button.down);
   label(frame, 35, 1, "BOOT", small, 1, !button.down);
   for (int y = -2; y <= 2; ++y)
     dot(frame, 53 - abs(y), 3 + y, button.down);
-  label(frame, 56, 1, next, small, 1, !button.down);
-  drawChart(frame, history.weeks, days);
+  if (nextPlan) {
+    for (int dy = 0; dy <= 2; ++dy)
+      for (int x = -dy; x <= dy; ++x)
+        dot(frame, 59 + x, 1 + dy, button.down);
+    for (int x = 57; x <= 61; ++x)
+      for (int y = 4; y <= 5; ++y)
+        dot(frame, x, y, x == 59 ? !button.down : button.down);
+  } else {
+    label(frame, 56, 1, next, small, 1, !button.down);
+  }
+  if (plan)
+    return renderPlan(frame, state, history, layout, small, now);
   for (unsigned i = 0; i < N; ++i) {
     const int center = 20 + 24 * i;
-    const char zone[] = {char('1' + i), 0};
-    for (int x = 0; x < 5; ++x)
-      for (int y = -4; y <= 4; ++y)
-        dot(frame, x, center + y);
-    label(frame, 1, center - 2, zone, small, 1, true);
     char text[8];
     temperature(text, history.weeks[i].values[63]);
-    const int width = strlen(text) > 4 ? 4 : 6;
-    label(frame, 65 - width * int(strlen(text)), center - 7, text, width == 4 ? small : large);
-    temperature(text, state.cfg.target[i]);
-    label(frame, 65 - 4 * int(strlen(text)), center + 3, text, small);
-    if (heating(state, history, i))
-      flame(frame, center + 2);
+    constexpr int scale = 2;
+    const int width = (6 * int(strlen(text)) - 1) * scale;
+    label(frame, (64 - width) / 2, center - 2, text, large, scale, false, 11);
+    if (heating(state, history, i)) {
+      heatingBorder(frame, center - 12);
+      drawFire(frame, center - 12, now);
+    }
   }
+  drawChart(frame, history.weeks, days);
 }
 } // namespace floorctrl

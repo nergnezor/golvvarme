@@ -1,5 +1,6 @@
 #pragma once
 #include "app.h"
+#include "web_plan.h"
 #include "display_rows.h"
 #include <SSD1306Ascii.h>
 #include <Wire.h>
@@ -39,7 +40,8 @@ bool refreshDisplay() {
   const float hour = demoHour();
   for (unsigned i = 0; i < spanCount; ++i)
     history[i].update(state, demo, now, hour, spans[i]);
-  renderGraphs(frame, state, history[button.selected], button, System5x7, newbasic3x5);
+  renderGraphs(frame, state, history[button.selected % spanCount], button, System5x7,
+               newbasic3x5, now, currentLayout());
   if (!initialized) {
     const uint8_t command[] = {SSD1306_SETCONTRAST, 127};
     if (!oledWrite(0, command, sizeof command))

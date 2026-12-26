@@ -56,29 +56,64 @@ laster frånkopplade vid första start eller byte av variant.
 ## Utvecklingskort med OLED
 
 Bygg med `pio run -e esp32dev-oled`. Den här varianten har samma webbgränssnitt
-och OTA som standardbygget. Använd även OLED-varianten vid OTA.
+som standardbygget med extra stöd för planritning och uppdatering via webben.
+Använd alltid OLED-varianten vid OTA.
 
 * SSD1306 128×64 använder GPIO 5 för SDA och GPIO 4 för SCL på adress 0x3C.
 * **Anslut DS18B20 till GPIO 27 på OLED-kortet.** Reläerna har samma GPIO som i standardbygget.
-* Skärmen visar alla fem temperaturkurvor i en gemensam graf.
+* Startvyn visar temperaturen i hela grader på nedre plan. Under
+  **Placera zoner på OLED-skärmen** kan du flytta zonerna och spara
+  placeringen på kortet. Placeringen styr inte vilken ventil som öppnas.
+* Grafvyn visar alla fem temperaturkurvor i en gemensam graf.
   Kurvorna är förskjutna i höjdled från zon 1 överst till zon 5 nederst.
   Alla kurvor använder samma temperaturskala.
-  Till höger om varje kurva visas aktuell temperatur i °C med börvärdet under.
+  Under varje kurva visas aktuell temperatur avrundad till hela grader.
+  Avrundningen gäller bara siffrorna på skärmen.
   Bilden är vriden 90° moturs från liggande läge.
-* Lågan betyder att kortet har aktiverat zonens ventil och eventuell styrd
-  pump. Kortet mäter inte vattenflödet. I DEMO visas lågan när temperaturen
+* En ram med rundade hörn runt zonens kurva betyder att kortet har aktiverat
+  zonens ventil och eventuell styrd pump. Lågorna rör sig i ramens nedre
+  hörn. Kortet mäter inte vattenflödet.
+  I DEMO visas ramen när temperaturen
   ligger minst 0,5 °C under börvärdet. Demot påverkar inga utgångar.
 * Med riktiga givare sparar kortet 64 värden per zon och tidsintervall i RAM.
   Punkten längst till höger visar det senaste värdet. Ett avbrott vid
   provtagningen ger ett glapp i kurvan. Vid omstart börjar historiken om.
   `--` betyder att ett giltigt mätvärde saknas.
 
-Tryck kort på BOOT för att växla grafen mellan 7, 1 och 3 dygn.
+Tryck kort på BOOT för att växla mellan planen och grafer för 7, 1 och 3 dygn.
+Hussymbolen visar att nästa tryck tar dig tillbaka till planen.
 Aktuellt intervall står bredvid driftläget. Rutan uppe till höger visar
 vad nästa tryck gör. `BOOT > 1D` betyder att nästa tryck visar ett dygn.
 Rutan byter färg när knappen är nedtryckt. Håller du inne knappen i minst
-en sekund behåller du intervallet. EN startar om kortet med sju dygn.
+en sekund behåller du intervallet. EN startar om kortet med planen.
 Släpp BOOT före omstart så att kortet startar programmet.
+
+### Egen planritning
+
+Kopiera `src/plan.example.h` till `src/plan.local.h` för att byta ut
+exempelritningen. Git ignorerar den lokala filen. Väggarna är horisontella
+eller vertikala linjer mellan två punkter på skärmen. X går från 0 till 63
+och Y från 8 till 127. Ange den minsta koordinaten först.
+Den byggda filen innehåller ritningen. Dela den bara med betrodda mottagare.
+
+### Uppdatera OLED-kortet via Wi-Fi
+
+Installera första versionen med webbstöd via USB. Bygg sedan med
+`pio run -e esp32dev-oled`. Använd ett betrott lokalt nätverk.
+HTTP är okrypterat. Kontrollen av variant och filintegritet bekräftar
+inte vem som skapade filen.
+
+1. Kontrollera att regleringen är stoppad. Skicka vid behov `{"cmd":"stop"}`
+   via USB. Låt matningen vara ansluten under hela uppdateringen.
+2. Öppna **Uppdatera firmware** på kortets webbsida. Välj
+   `.pio/build/esp32dev-oled/firmware.bin` och tryck på **Installera**.
+3. Vänta tills kortet startat om och webbsidan bekräftar versionen.
+   Kontrollera status innan du godkänner drift via USB.
+
+Du kan även köra `python3 tools/oled_update.py KORTETS_IP` i projektmappen.
+Lägg till `--check` för att kontrollera filen och kortets status utan att
+installera. Verktyget läser lösenordet från `~/.config/golvvarme/admin`
+om filen finns och frågar annars efter det.
 
 ## Simulerade temperaturer
 

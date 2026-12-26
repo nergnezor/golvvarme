@@ -1,7 +1,7 @@
 #pragma once
 const char page[] PROGMEM=R"HTML(<!doctype html><html lang="sv"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Golvvärme</title><style>
+<title>Golvvärme · Zoner</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffbf70;--violet:#c3a6ff}
 body{background:#08090f;color:#f5f4fc;font:16px system-ui;margin:auto;max-width:76rem;padding:clamp(12px,3vw,34px);font-variant-numeric:tabular-nums}
@@ -44,6 +44,22 @@ canvas{height:clamp(195px,28vh,290px);display:block}
 form{justify-content:space-between}
 #notice{color:#a7e9c9}
 @media(max-width:540px){#legend button{padding:.32rem .55rem}#chart{padding:.75rem .65rem .75rem 1rem}#all{padding:.7rem}#all strong{width:100%}#all button[type=submit]{padding:.7rem .8rem}}
+#firmware{--line:var(--gold);background:#12141f;padding:1rem;border-radius:16px;margin-top:1.75rem}
+#firmware[hidden],#progress[hidden]{display:none}
+#firmware h2{margin:0}#firmware p,#progress{width:100%;margin:.2rem 0}
+#binary{max-width:100%;min-width:0}#install:disabled{opacity:.55;cursor:default}
+#progress{accent-color:var(--gold)}#updateNote{color:var(--gold)}
+#plan{--line:var(--violet);padding:1rem;background:#12141f;border-radius:16px;margin-top:1.5rem}
+#plan summary{cursor:pointer;color:var(--violet);font-weight:bold}
+#editor{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:1.5rem;margin-top:1rem}
+#floor{width:100%;touch-action:none;user-select:none;background:#090b13;border-radius:8px}
+#pins g{cursor:grab}#pins .chosen rect{stroke:white;stroke-width:.8}
+#pins text{fill:#090811;text-anchor:middle;font:bold 6px system-ui}
+#zonePick{display:flex;gap:.55rem;flex-wrap:wrap;margin:1.3rem 0}
+#zonePick [aria-pressed=false]{background:transparent;color:var(--line);border:1px solid var(--line)}
+#savePlan:disabled{opacity:.5;cursor:default}#undoPlan{background:#293044;color:white;margin:.6rem 0}
+#planNote{color:var(--gold)}
+@media(max-width:600px){#editor{display:flex;flex-direction:column;gap:0}#floor{max-height:48vh}#zonePick{margin:.5rem 0}}
 </style><header><h1>Golvvärme</h1>
 <label id="demo" hidden>Simulerade värden <select aria-label="Tidsintervall">
 <option value="24">24 timmar</option><option value="72">3 dygn</option>
@@ -51,7 +67,22 @@ form{justify-content:space-between}
 <p id="state">Hämtar status…</p><article id="chart" hidden><div id="legend"></div><canvas aria-label="Simulerade temperaturer i fem zoner"></canvas></article>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
 <div id="notice" role="status"></div><main></main>
-<h2>Givare</h2><pre id="scan"></pre><script>
+<details id="plan" hidden><summary>Placera zoner på OLED-skärmen</summary>
+<div id="editor"><svg id="floor" viewBox="-1 7 66 122" aria-label="Nedre plan">
+<path id="walls" stroke="#a9b5cb" stroke-width="1" stroke-linecap="square" fill="none"/><g id="pins"></g></svg>
+<div><h2>Nedre plan</h2><p>Dra siffrorna till rätt rum eller välj en zon och tryck på planen. Använd piltangenterna för finjustering.</p>
+<small>Siffrorna visar zonnummer. Placeringen påverkar bara OLED-skärmen.</small>
+<div id="zonePick"></div><button id="savePlan">Spara placering</button> <button id="undoPlan">Ångra</button>
+<p id="planNote" role="status"></p></div></div></details>
+<h2>Givare</h2><pre id="scan"></pre>
+<form id="firmware" hidden>
+<h2>Uppdatera firmware</h2><small id="build"></small>
+<p>Välj firmware.bin för esp32dev-oled från en betrodd källa. Kortet startar om efter installationen.</p>
+<p id="blocked">Uppdatering spärrad. Regleringen måste vara stoppad och kortet redo.</p>
+<input id="binary" type="file" accept=".bin" aria-label="Firmware för OLED" required>
+<button id="install" disabled>Installera</button>
+<progress id="progress" max="1" value="0" hidden></progress>
+<p id="updateNote" role="status"></p></form><script>
 const el=s=>document.querySelector(s)
 const colors=['#ffbf70','#9bcaff','#c3a6ff','#ff9687','#89dfcf']
 const temp=v=>(v/10).toFixed(1).replace('.',',')+' °C'
@@ -116,10 +147,170 @@ async function save(f,body){
 const all=el('#all')
 controls(all,'alla zoner')
 all.onsubmit=e=>{e.preventDefault();save(all,{all:true})}
+const map=el('#floor'),pins=el('#pins'),planNote=el('#planNote')
+let points,savedPoints,chosen=0,drag,loadingPlan=false
+function drawPins(){
+ points.forEach(([x,y],i)=>{
+  const pin=pins.children[i]
+  pin.setAttribute('transform','translate('+x+' '+y+')')
+  pin.classList.toggle('chosen',chosen===i)
+  el('#zonePick').children[i].setAttribute('aria-pressed',chosen===i)
+ })
+ const overlap=points.some(([x,y],i)=>points.slice(0,i).some(([a,b])=>Math.abs(a-x)<18&&Math.abs(b-y)<15))
+ planNote.textContent=overlap?'Flytta isär markörerna.':''
+ el('#savePlan').disabled=overlap||JSON.stringify(points)===JSON.stringify(savedPoints)
+}
+function movePin(x,y){
+ points[chosen]=[Math.min(54,Math.max(9,Math.round(x))),Math.min(120,Math.max(16,Math.round(y)))]
+ drawPins()
+}
+function mapPoint(e){
+ return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())
+}
+map.onpointerdown=e=>{
+ if(!points||!e.isPrimary||e.button!==0)return
+ const p=mapPoint(e),pin=e.target.closest('g[data-zone]')
+ if(pin){
+  chosen=Number(pin.dataset.zone)
+  drag={id:e.pointerId,x:p.x-points[chosen][0],y:p.y-points[chosen][1]}
+  map.setPointerCapture(e.pointerId)
+  drawPins()
+ }else movePin(p.x,p.y)
+}
+map.onpointermove=e=>{
+ if(drag&&drag.id===e.pointerId){
+  const p=mapPoint(e)
+  movePin(p.x-drag.x,p.y-drag.y)
+ }
+}
+map.onlostpointercapture=map.onpointercancel=()=>{drag=null}
+el('#undoPlan').onclick=()=>{points=savedPoints.map(pair=>pair.slice());drawPins()}
+el('#savePlan').onclick=async()=>{
+ const snapshot=JSON.stringify(points)
+ el('#savePlan').disabled=true
+ try{
+  const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:snapshot})
+  if(!response.ok)throw Error()
+  savedPoints=JSON.parse(snapshot)
+  drawPins()
+  if(snapshot===JSON.stringify(points))planNote.textContent='Placering sparad på kortet.'
+ }catch{drawPins();planNote.textContent='Kunde inte spara. Kontrollera anslutningen.'}
+}
+async function loadPlan(s){
+ if(!s.oledBuild||points||loadingPlan)return
+ loadingPlan=true
+ try{
+  const res=await fetch('/api/plan',{cache:'no-store'})
+  if(!res.ok)return
+  const plan=await res.json()
+  savedPoints=plan.zones
+  points=savedPoints.map(pair=>pair.slice())
+  el('#walls').setAttribute('d',plan.walls.map(([a,b,c,d])=>'M'+a+' '+b+'L'+c+' '+d).join(''))
+  s.zones.forEach((z,i)=>{
+   const b=document.createElement('button')
+   b.textContent=z.name
+   b.style.setProperty('--line',colors[i])
+   b.onclick=()=>{chosen=i;drawPins()}
+   b.onkeydown=e=>{
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key]
+    if(!delta)return
+    e.preventDefault()
+    chosen=i
+    movePin(points[i][0]+delta[0],points[i][1]+delta[1])
+   }
+   el('#zonePick').append(b)
+   pins.insertAdjacentHTML('beforeend','<g data-zone="'+i+'" fill="'+colors[i]+'"><rect x="-8.5" y="-6.5" width="17" height="13" rx="2"/><text y="2">'+(i+1)+'</text></g>')
+  })
+  drawPins()
+  el('#plan').hidden=false
+ }finally{loadingPlan=false}
+}
+const updateForm=el('#firmware'),fileInput=el('#binary'),updateButton=el('#install')
+const updateNote=el('#updateNote'),meter=el('#progress')
+let uploading=false,canUpdate=false,firmwareType
+function updateState(s){
+ updateForm.hidden=!s.oledBuild
+ firmwareType=s.firmwareType
+ canUpdate=!!s.canUpdate
+ el('#build').textContent='OLED · '+s.oledBuild
+ el('#blocked').hidden=canUpdate
+ updateButton.disabled=!canUpdate||!fileInput.files.length||uploading
+}
+fileInput.onchange=()=>{
+ updateButton.disabled=!canUpdate||!fileInput.files.length||uploading
+ updateNote.textContent=''
+}
+function upload(file){
+ return new Promise((resolve,reject)=>{
+  const req=new XMLHttpRequest()
+  req.open('POST','/api/firmware')
+  req.setRequestHeader('X-Control',key)
+  req.setRequestHeader('Content-Type','application/octet-stream')
+  req.timeout=120000
+  req.upload.onprogress=e=>{
+   if(e.lengthComputable)meter.value=e.loaded/e.total
+   if(e.loaded===e.total)updateNote.textContent='Kortet kontrollerar filen…'
+  }
+  req.onload=()=>resolve(req.status)
+  req.onerror=req.ontimeout=()=>reject(Error('Kontakten bröts. Kontrollera versionen efter omstart.'))
+  req.send(file)
+ })
+}
+updateForm.onsubmit=async e=>{
+ e.preventDefault()
+ if(uploading||!canUpdate||!fileInput.files.length)return
+ const file=fileInput.files[0]
+ uploading=true
+ fileInput.disabled=updateButton.disabled=true
+ try{
+  const header=new Uint8Array(await file.slice(0,320).arrayBuffer())
+  const marker=firmwareType
+  if(file.size<4096||file.size>0x140000||header[0]!==233||
+     new TextDecoder().decode(header.slice(288,288+marker.length))!==marker)
+    throw Error('Välj firmware.bin för esp32dev-oled med stöd för webbuppdatering.')
+  const id=Array.from(header.slice(176,184),v=>v.toString(16).padStart(2,'0')).join('')
+  if(!confirm('Installera '+id+' och starta om kortet? Låt strömmen vara på.'))return
+  const oldKey=key
+  meter.hidden=false
+  meter.value=0
+  updateNote.textContent='Laddar upp…'
+  const code=await upload(file)
+  if(code!==200)throw Error(({409:'Stoppa regleringen före uppdatering.',422:'Kortet avvisade filen. Kontrollera OLED-bygget.',403:'Ladda om sidan och försök igen.'})[code]||'Uppdateringen misslyckades ('+code+').')
+  updateNote.textContent='Kortet startar om…'
+  for(let i=0;i<20;i++){
+   await new Promise(done=>setTimeout(done,1500))
+   let s
+   try{
+    const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(2500)})
+    if(r.ok)s=await r.json()
+   }catch{}
+   if(!s||s.nonce===oldKey)continue
+   if(s.oledBuild!==id)throw Error('Kortet startade med en annan version. Kontrollera status.')
+   location.replace('/?updated='+id)
+   return
+  }
+  throw Error('Kunde inte bekräfta omstarten. Ladda om sidan och kontrollera versionen.')
+ }catch(err){updateNote.textContent=err.message}
+ finally{
+  uploading=false
+  fileInput.disabled=false
+  meter.hidden=true
+  updateButton.disabled=!canUpdate
+ }
+}
 async function refresh(){
+ if(uploading)return
  try{
  let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
- let s=await r.json();key=s.nonce
+ let s=await r.json()
+ if(uploading)return
+ key=s.nonce
+ updateState(s)
+ loadPlan(s).catch(()=>{})
+ if(s.oledBuild&&new URLSearchParams(location.search).get('updated')===s.oledBuild){
+  history.replaceState(null,'','/')
+  el('#notice').textContent='Uppdatering klar · '+s.oledBuild
+ }
  el('#state').textContent=(s.armed?'Drift':'Spärrad')+' · Pump '+(!s.managed?'extern':s.pump?'på':'av')+(s.storage?'':' · Lagringsfel')
  if(!s.demo)series=null
  el('#demo').hidden=!s.demo

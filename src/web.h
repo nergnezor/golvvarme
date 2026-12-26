@@ -3,6 +3,10 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include "page.h"
+#ifdef WITH_OLED
+#include "web_update.h"
+#include "web_plan.h"
+#endif
 
 #ifdef WITH_MATTER
 #include "matter_adapter.h"
@@ -18,6 +22,9 @@ String statusJSON() {
   d["armed"] = state.armed;
   d["demo"] = showDemo(state, demoRequested);
 #ifdef WITH_OLED
+  d["oledBuild"] = webUpdate::buildId();
+  d["firmwareType"] = webUpdate::variant;
+  d["canUpdate"] = webUpdate::stopped();
   d["displayFrames"] = displayFrames.load();
   d["displayLate"] = displayLate.load();
   d["displayErrors"] = displayErrors.load();
@@ -169,6 +176,21 @@ void startWeb() {
     }
     server.send(200, "application/json", statusJSON());
   });
+#ifdef WITH_OLED
+  server.on("/api/plan", HTTP_GET, [] {
+    if (auth())
+      server.send(200, "application/json", planJSON());
+  });
+  server.on("/api/plan", HTTP_POST, [] {
+    if (!auth())
+      return;
+    if (nonce.length() != 48 || server.header("X-Control") != nonce)
+      return server.send(403);
+    server.send(applyLayout(server.arg("plain"), true) ? 200 : 400);
+  });
+  server.on("/api/firmware", HTTP_POST, [] { webUpdate::transfer.finish(server); },
+            [] { webUpdate::transfer.receive(server); });
+#endif
   server.begin();
   online = true;
 }

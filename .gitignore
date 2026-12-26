@@ -8,3 +8,4 @@ __pycache__/
 /sdkconfig.esp32dev*
 /managed_components/
 /dependencies.lock
+/src/plan.local.h

@@ -9,6 +9,8 @@ void setup() {
   floorctrl::loadSettings();
   floorctrl::startNetwork();
 #ifdef WITH_OLED
+  if (floorctrl::storageOK)
+    floorctrl::applyLayout(floorctrl::prefs.getString("oledPlan", ""), false);
   floorctrl::startDisplay();
 #endif
   Serial.println("Golvvärme | USB JSON 115200");
