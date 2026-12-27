@@ -229,9 +229,7 @@ async function loadPlan(s){
 const updateForm=el('#firmware'),fileInput=el('#binary'),updateButton=el('#install')
 const updateNote=el('#updateNote'),meter=el('#progress')
 let uploading=false,canUpdate=false,firmwareType
-function el('#pairing').hidden=!('matterReady' in s)
- el('#model').textContent=s.firmwareType==='golvvarme-oled-matter-v1'?'OLED + Matter':'esp32dev-oled'
- updateState(s){
+function updateState(s){
  updateForm.hidden=!s.oledBuild
  firmwareType=s.firmwareType
  canUpdate=!!s.canUpdate

@@ -17,6 +17,8 @@ jobs:
       - name: Testa reglering och pump
         run: |
           test ! -e src/zones.local.h
+          test ! -e src/plan.local.h
+          python3 test/web_syntax.py
           for test in control drivers long_run display; do
             g++ -std=c++11 -Wall -Wextra -pedantic-errors -Itest/fakes "test/$test.cpp" -o "/tmp/$test"
             "/tmp/$test"
