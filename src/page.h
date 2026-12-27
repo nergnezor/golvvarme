@@ -83,7 +83,19 @@ form{justify-content:space-between}
 <input id="binary" type="file" accept=".bin" aria-label="Firmware för OLED" required>
 <button id="install" disabled>Installera</button>
 <progress id="progress" max="1" value="0" hidden></progress>
-<p id="updateNote" role="status"></p></form><script>
+<p id="updateNote" role="status"></p></form><details hidden id="service"><summary>Servicelänk</summary>
+<p>Den som har länken får styra värmen, parkoppla Matter och uppdatera kortet utan lösenord. Den gäller tills du återkallar eller ersätter den. Använd bara på betrott lokalt nät.</p>
+<button id="create">Skapa ny länk</button> <button id="revoke">Återkalla</button>
+<textarea id="link" readonly hidden style="width:100%" rows="5"></textarea>
+<p id="result" role="status"></p></details>
+<script>
+const delegated=location.pathname==='/service'
+const extra=delegated?{'X-Service':location.hash.slice(1)}:{}
+function apiFetch(url,opts={}){
+ return fetch(url,{...opts,headers:{...opts.headers,...extra},credentials:delegated?'omit':'same-origin'})
+}
+if(delegated)document.querySelector('#pairing a').href='/service/matter'+location.hash
+
 const el=s=>document.querySelector(s)
 const colors=['#ffbf70','#9bcaff','#c3a6ff','#ff9687','#89dfcf']
 const temp=v=>(v/10).toFixed(1).replace('.',',')+' °C'
@@ -119,6 +131,27 @@ function redraw(){
 el('select').onchange=redraw
 window.addEventListener('resize',redraw)
 let key
+ if(!delegated){
+  el('#service').hidden=false
+  for(const action of ['create','revoke'])el('#'+action).onclick=async()=>{
+   const out=el('#link')
+   out.hidden=true
+   out.value=''
+   el('#result').textContent='Kontrollerar…'
+   try{
+    const reply=await fetch('/api/service',{method:'POST',headers:{'X-Control':key,'Content-Type':'text/plain'},body:action})
+    if(!reply.ok)throw Error()
+    if(action==='create'){
+     const key=await reply.text()
+     if(!/^[a-f0-9]{48}$/.test(key))throw Error()
+     out.value=location.origin+'/service#'+key
+     out.hidden=false
+     out.select()
+    }
+    el('#result').textContent=action==='create'?'Kopiera länken och håll den privat.':'Länken är återkallad.'
+   }catch{el('#result').textContent='Åtgärden kunde inte bekräftas.'}
+  }
+ }
 function controls(f,name){
  const c=f.querySelector('.control')
  c.className='step'
@@ -136,7 +169,7 @@ async function save(f,body){
  const submit=f.querySelector('button[type=submit]')
  submit.disabled=true
  try{
-  const res=await fetch('/api/zone',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:JSON.stringify({...body,target:f.elements.target.valueAsNumber})})
+  const res=await apiFetch('/api/zone',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:JSON.stringify({...body,target:f.elements.target.valueAsNumber})})
   if(!res.ok)throw Error()
   delete f.dataset.dirty
   if(body.all)document.querySelectorAll('main form').forEach(form=>form.elements.target.value=f.elements.target.value)
@@ -190,7 +223,7 @@ el('#savePlan').onclick=async()=>{
  const snapshot=JSON.stringify(points)
  el('#savePlan').disabled=true
  try{
-  const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:snapshot})
+  const response=await apiFetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:snapshot})
   if(!response.ok)throw Error()
   savedPoints=JSON.parse(snapshot)
   drawPins()
@@ -201,7 +234,7 @@ async function loadPlan(s){
  if(!s.oledBuild||points||loadingPlan)return
  loadingPlan=true
  try{
-  const res=await fetch('/api/plan',{cache:'no-store'})
+  const res=await apiFetch('/api/plan',{cache:'no-store'})
   if(!res.ok)return
   const plan=await res.json()
   savedPoints=plan.zones
@@ -245,6 +278,7 @@ function upload(file){
  return new Promise((resolve,reject)=>{
   const req=new XMLHttpRequest()
   req.open('POST','/api/firmware')
+  if(delegated)req.setRequestHeader('X-Service',extra['X-Service'])
   req.setRequestHeader('X-Control',key)
   req.setRequestHeader('Content-Type','application/octet-stream')
   req.timeout=120000
@@ -282,12 +316,12 @@ updateForm.onsubmit=async e=>{
    await new Promise(done=>setTimeout(done,1500))
    let s
    try{
-    const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(2500)})
+    const r=await apiFetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(2500)})
     if(r.ok)s=await r.json()
    }catch{}
    if(!s||s.nonce===oldKey)continue
    if(s.oledBuild!==id)throw Error('Kortet startade med en annan version. Kontrollera status.')
-   location.replace('/?updated='+id)
+   location.replace(location.pathname+'?updated='+id+location.hash)
    return
   }
   throw Error('Kunde inte bekräfta omstarten. Ladda om sidan och kontrollera versionen.')
@@ -302,7 +336,7 @@ updateForm.onsubmit=async e=>{
 async function refresh(){
  if(uploading)return
  try{
- let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
+ let r=await apiFetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
  let s=await r.json()
  if(uploading)return
  key=s.nonce
@@ -318,7 +352,7 @@ async function refresh(){
  if(!s.demo)series=null
  el('#demo').hidden=!s.demo
  if(s.demo&&(!series||Date.now()-updated>60000)){
-  const response=await fetch('/api/demo',{cache:'no-store'})
+  const response=await apiFetch('/api/demo',{cache:'no-store'})
   if(!response.ok)throw Error()
   series=await response.json();updated=Date.now()
  }

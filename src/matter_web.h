@@ -14,6 +14,11 @@ bool matterAdmin() {
     server.send(403, "text/plain", "Stäng reservnätet och anslut via hemnätet.");
     return false;
   }
+  if (service::allowed(server))return true;
+  if (server.header("X-Service").length()){
+    server.send(403);
+    return false;
+  }
   if (password.length() >= 16 && server.authenticate("admin", password.c_str()))
     return true;
   server.requestAuthentication(DIGEST_AUTH, "Golv");
@@ -59,6 +64,11 @@ void matterResponse(bool reveal) {
 }
 
 void matterRoutes() {
+  server.on("/service/matter", HTTP_GET, []{
+    server.sendHeader("X-Frame-Options","DENY");
+    server.sendHeader("Cache-Control","no-store");
+    server.send_P(200,"text/html; charset=utf-8",matterPage);
+  });
   server.on("/matter", HTTP_GET, [] {
     if (matterAdmin()) {
       server.sendHeader(
@@ -69,8 +79,7 @@ void matterRoutes() {
     }
   });
   server.on("/matter/qr.js", HTTP_GET, [] {
-    if (matterAdmin())
-      server.send_P(200, "application/javascript", qrJs);
+    server.send_P(200, "application/javascript", qrJs);
   });
   server.on("/api/matter", HTTP_GET, [] { matterResponse(false); });
   server.on("/api/matter/pair", HTTP_POST, [] { matterResponse(true); });

@@ -1,3 +1,7 @@
+# OLED + Matter med återkallbar servicelänk
+
+Den privata länken från oled-migration fungerar även efter uppdatering till denna version. Den ger åtkomst till zoner, Matter-parkoppling och firmware utan knapp eller tidsgräns. Hantera länken via den vanliga inloggade startsidan under Servicelänk. Den gäller tills du återkallar eller ersätter den. Dela den inte. HTTP är okrypterat. Använd endast ett betrott lokalt nät. Vid ändrad adress ska länken bara användas efter att enheten har identifierats.
+
 # OLED + Matter med webbuppdatering
 
 Den här grenen kombinerar planritningen på OLED med Matter. Använd **bara**

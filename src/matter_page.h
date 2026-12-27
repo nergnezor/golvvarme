@@ -25,6 +25,10 @@ button{color:#10232b;background:#8ee4b6;border:0;border-radius:.6rem;padding:.75
 <p>Öppna enheten i appen där den redan finns. Välj att dela en Matter-enhet eller länka en annan tjänst. Använd den nya koden i nästa app.</p>
 <p>Golvvärmen kan se att den är parkopplad men inte säkert vilken app som används.</p></article>
 <script src="/matter/qr.js"></script><script>
+const delegated=location.pathname==='/service/matter'
+const extra=delegated?{'X-Service':location.hash.slice(1)}:{}
+if(delegated)document.querySelector('a').href='/service'+location.hash
+
 const el=id=>document.getElementById(id)
 let token='',timer,seq=0,busy=false
 function hide(){
@@ -40,7 +44,7 @@ async function refresh(pair=false){
  const stamp=seq
  try{
   const r=await fetch(pair?'/api/matter/pair':'/api/matter',pair?
-   {method:'POST',headers:{'X-Control':token},cache:'no-store'}:{cache:'no-store'})
+   {method:'POST',headers:{...extra,'X-Control':token},cache:'no-store'}:{headers:extra,cache:'no-store'})
   if(!r.ok)throw Error()
   const s=await r.json();token=s.nonce
   const allowed=s.ready&&!s.paired
