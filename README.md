@@ -1,3 +1,11 @@
+# OLED med livevy för befintlig partitionstabell
+
+Installera firmware.bin från oled-live i den inloggade OLED-webben när värmen är stoppad. Ingen partition ändras. Den här versionen har ingen Matter-funktion.
+
+Öppna **Visa OLED-skärmen live** för en bild per sekund. Webben visar pixlarna från senast lyckade överföring till skärmen. Vid utebliven bild visas fel.
+
+Under **Servicelänk** kan du skapa eller återkalla en privat länk. Den ger tillgång till värmestyrning och uppdatering utan lösenord tills den återkallas eller ersätts. Använd endast på betrott lokalt nät. HTTP är okrypterat. Lämna aldrig ut länken.
+
 # Golvvärme för fem rum
 
 Firmware för bänkprov med klassisk ESP32, fem tretråds DS18B20 på GPIO 4 och

@@ -49,6 +49,10 @@ form{justify-content:space-between}
 #firmware h2{margin:0}#firmware p,#progress{width:100%;margin:.2rem 0}
 #binary{max-width:100%;min-width:0}#install:disabled{opacity:.55;cursor:default}
 #progress{accent-color:var(--gold)}#updateNote{color:var(--gold)}
+#mirror{margin:1rem 0;padding:1rem;background:#12141f;border-radius:16px}
+#mirror summary{cursor:pointer;font-weight:bold;color:#92dfd3}
+#screen{width:min(192px,100%);height:auto;image-rendering:pixelated;background:black;margin:1rem auto;border:6px solid black;border-radius:6px}
+#live{text-align:center;margin:0;color:#ccd1de}
 #plan{--line:var(--violet);padding:1rem;background:#12141f;border-radius:16px;margin-top:1.5rem}
 #plan summary{cursor:pointer;color:var(--violet);font-weight:bold}
 #editor{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:1.5rem;margin-top:1rem}
@@ -67,6 +71,9 @@ form{justify-content:space-between}
 <p id="state">Hämtar status…</p><article id="chart" hidden><div id="legend"></div><canvas aria-label="Simulerade temperaturer i fem zoner"></canvas></article>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
 <div id="notice" role="status"></div><main></main>
+<details id="mirror" hidden><summary>Visa OLED-skärmen live</summary>
+<canvas id="screen" width="64" height="128" aria-label="Skärmbild från golvvärmens OLED"></canvas>
+<p id="live" role="status">Väntar på bild…</p></details>
 <details id="plan" hidden><summary>Placera zoner på OLED-skärmen</summary>
 <div id="editor"><svg id="floor" viewBox="-1 7 66 122" aria-label="Nedre plan">
 <path id="walls" stroke="#a9b5cb" stroke-width="1" stroke-linecap="square" fill="none"/><g id="pins"></g></svg>
@@ -77,19 +84,30 @@ form{justify-content:space-between}
 <h2>Givare</h2><pre id="scan"></pre>
 <form id="firmware" hidden>
 <h2>Uppdatera firmware</h2><small id="build"></small>
-<p>Välj firmware.bin för esp32dev-oled från en betrodd källa. Kortet startar om efter installationen.</p>
+<p>Välj firmware.bin för <b id="model">esp32dev-oled</b> från en betrodd källa. Kortet startar om efter installationen.</p>
 <p id="blocked">Uppdatering spärrad. Regleringen måste vara stoppad och kortet redo.</p>
 <input id="binary" type="file" accept=".bin" aria-label="Firmware för OLED" required>
 <button id="install" disabled>Installera</button>
 <progress id="progress" max="1" value="0" hidden></progress>
-<p id="updateNote" role="status"></p></form><script>
+<p id="updateNote" role="status"></p></form><details hidden id="service"><summary>Servicelänk</summary>
+<p>Den som har länken får styra värmen och uppdatera kortet utan lösenord. Den gäller tills du återkallar eller ersätter den. Använd bara på betrott lokalt nät.</p>
+<button id="create">Skapa ny länk</button> <button id="revoke">Återkalla</button>
+<textarea id="link" readonly hidden style="width:100%" rows="5"></textarea>
+<p id="result" role="status"></p></details>
+<script>
+const delegated=location.pathname==='/service'
+const extra=delegated?{'X-Service':location.hash.slice(1)}:{}
+function apiFetch(url,opts={}){
+ return fetch(url,{...opts,headers:{...opts.headers,...extra},credentials:delegated?'omit':'same-origin'})
+}
+
 const el=s=>document.querySelector(s)
 const colors=['#ffbf70','#9bcaff','#c3a6ff','#ff9687','#89dfcf']
 const temp=v=>(v/10).toFixed(1).replace('.',',')+' °C'
 let series,updated=0
 const visible=new Set([0,1,2,3,4])
 function redraw(){
- const c=el('canvas')
+ const c=el('#chart canvas')
  if(!series||el("#chart").hidden)return
  const hours=Number(el('select').value)
  const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio
@@ -118,6 +136,27 @@ function redraw(){
 el('select').onchange=redraw
 window.addEventListener('resize',redraw)
 let key
+ if(!delegated){
+  el('#service').hidden=false
+  for(const action of ['create','revoke'])el('#'+action).onclick=async()=>{
+   const out=el('#link')
+   out.hidden=true
+   out.value=''
+   el('#result').textContent='Kontrollerar…'
+   try{
+    const reply=await fetch('/api/service',{method:'POST',headers:{'X-Control':key,'Content-Type':'text/plain'},body:action})
+    if(!reply.ok)throw Error()
+    if(action==='create'){
+     const key=await reply.text()
+     if(!/^[a-f0-9]{48}$/.test(key))throw Error()
+     out.value=location.origin+'/service#'+key
+     out.hidden=false
+     out.select()
+    }
+    el('#result').textContent=action==='create'?'Kopiera länken och håll den privat.':'Länken är återkallad.'
+   }catch{el('#result').textContent='Åtgärden kunde inte bekräftas.'}
+  }
+ }
 function controls(f,name){
  const c=f.querySelector('.control')
  c.className='step'
@@ -135,7 +174,7 @@ async function save(f,body){
  const submit=f.querySelector('button[type=submit]')
  submit.disabled=true
  try{
-  const res=await fetch('/api/zone',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:JSON.stringify({...body,target:f.elements.target.valueAsNumber})})
+  const res=await apiFetch('/api/zone',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:JSON.stringify({...body,target:f.elements.target.valueAsNumber})})
   if(!res.ok)throw Error()
   delete f.dataset.dirty
   if(body.all)document.querySelectorAll('main form').forEach(form=>form.elements.target.value=f.elements.target.value)
@@ -189,7 +228,7 @@ el('#savePlan').onclick=async()=>{
  const snapshot=JSON.stringify(points)
  el('#savePlan').disabled=true
  try{
-  const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:snapshot})
+  const response=await apiFetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},body:snapshot})
   if(!response.ok)throw Error()
   savedPoints=JSON.parse(snapshot)
   drawPins()
@@ -200,7 +239,7 @@ async function loadPlan(s){
  if(!s.oledBuild||points||loadingPlan)return
  loadingPlan=true
  try{
-  const res=await fetch('/api/plan',{cache:'no-store'})
+  const res=await apiFetch('/api/plan',{cache:'no-store'})
   if(!res.ok)return
   const plan=await res.json()
   savedPoints=plan.zones
@@ -229,6 +268,7 @@ const updateForm=el('#firmware'),fileInput=el('#binary'),updateButton=el('#insta
 const updateNote=el('#updateNote'),meter=el('#progress')
 let uploading=false,canUpdate=false,firmwareType
 function updateState(s){
+ el('#mirror').hidden=!s.oledBuild
  updateForm.hidden=!s.oledBuild
  firmwareType=s.firmwareType
  canUpdate=!!s.canUpdate
@@ -244,6 +284,7 @@ function upload(file){
  return new Promise((resolve,reject)=>{
   const req=new XMLHttpRequest()
   req.open('POST','/api/firmware')
+  if(delegated)req.setRequestHeader('X-Service',extra['X-Service'])
   req.setRequestHeader('X-Control',key)
   req.setRequestHeader('Content-Type','application/octet-stream')
   req.timeout=120000
@@ -267,7 +308,7 @@ updateForm.onsubmit=async e=>{
   const marker=firmwareType
   if(file.size<4096||file.size>0x140000||header[0]!==233||
      new TextDecoder().decode(header.slice(288,288+marker.length))!==marker)
-    throw Error('Välj firmware.bin för esp32dev-oled med stöd för webbuppdatering.')
+    throw Error('Välj firmware.bin för rätt OLED-variant.')
   const id=Array.from(header.slice(176,184),v=>v.toString(16).padStart(2,'0')).join('')
   if(!confirm('Installera '+id+' och starta om kortet? Låt strömmen vara på.'))return
   const oldKey=key
@@ -281,12 +322,12 @@ updateForm.onsubmit=async e=>{
    await new Promise(done=>setTimeout(done,1500))
    let s
    try{
-    const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(2500)})
+    const r=await apiFetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(2500)})
     if(r.ok)s=await r.json()
    }catch{}
    if(!s||s.nonce===oldKey)continue
    if(s.oledBuild!==id)throw Error('Kortet startade med en annan version. Kontrollera status.')
-   location.replace('/?updated='+id)
+   location.replace(location.pathname+'?updated='+id+location.hash)
    return
   }
   throw Error('Kunde inte bekräfta omstarten. Ladda om sidan och kontrollera versionen.')
@@ -301,7 +342,7 @@ updateForm.onsubmit=async e=>{
 async function refresh(){
  if(uploading)return
  try{
- let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
+ let r=await apiFetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
  let s=await r.json()
  if(uploading)return
  key=s.nonce
@@ -315,7 +356,7 @@ async function refresh(){
  if(!s.demo)series=null
  el('#demo').hidden=!s.demo
  if(s.demo&&(!series||Date.now()-updated>60000)){
-  const response=await fetch('/api/demo',{cache:'no-store'})
+  const response=await apiFetch('/api/demo',{cache:'no-store'})
   if(!response.ok)throw Error()
   series=await response.json();updated=Date.now()
  }
@@ -357,5 +398,35 @@ async function refresh(){
  redraw()
  }catch{el('#state').textContent='Kontakt saknas · Värden kan vara gamla'}
 }
+function paintOLED(bytes,pixels){
+ for(let y=0;y<128;y++)for(let x=0;x<64;x++){
+  const i=4*(64*y+x)
+  const lit=bytes[(7-(x>>3))*128+y] & (128>>(x&7))
+  pixels[i]=pixels[i+1]=pixels[i+2]=lit?255:0
+  pixels[i+3]=255
+ }
+}
+const mirror=el('#mirror'),screenCtx=el('#screen').getContext('2d'),live=el('#live')
+let reading=false
+async function showOLED(){
+ if(reading||!mirror.open||mirror.hidden||document.hidden||uploading)return
+ reading=true
+ try{
+  const r=await apiFetch('/api/oled',{cache:'no-store',signal:AbortSignal.timeout(3000)})
+  if(!r.ok)throw Error(r.status===503?'OLED-skärmen svarar inte.':'Kunde inte hämta bilden.')
+  const bytes=new Uint8Array(await r.arrayBuffer())
+  if(bytes.length!==1024)throw Error('Fel bildstorlek.')
+  const image=screenCtx.createImageData(64,128)
+  paintOLED(bytes,image.data)
+  screenCtx.putImageData(image,0,0)
+  if(live.textContent!=='Live · 1 bild/s')live.textContent='Live · 1 bild/s'
+ }catch(e){
+  screenCtx.clearRect(0,0,64,128)
+  live.textContent=e.name==='Error'?e.message:'Anslutningen till kortet bröts.'
+ }finally{reading=false}
+}
+mirror.ontoggle=showOLED
+document.addEventListener('visibilitychange',showOLED)
+setInterval(showOLED,1000)
 refresh();setInterval(refresh,10000)
 </script></html>)HTML";

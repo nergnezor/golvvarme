@@ -1,5 +1,6 @@
 #pragma once
 #include "app.h"
+#include "service.h"
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include "page.h"
@@ -120,6 +121,14 @@ bool change(JsonDocument &d, bool local) {
   return true;
 }
 bool auth() {
+  if (service::allowed(server)){
+    server.sendHeader("Cache-Control","no-store");
+    return true;
+  }
+  if (server.hasHeader("X-Service") && server.header("X-Service").length()){
+    server.send(403);
+    return false;
+  }
   if (password.length() >= 16 && server.authenticate("admin", password.c_str())) {
     server.sendHeader("Cache-Control", "no-store");
     return true;
@@ -128,9 +137,20 @@ bool auth() {
   return false;
 }
 void startWeb() {
-  const char *headers[] = {"X-Control"};
-  server.collectHeaders(headers, 1);
+  const char *headers[] = {"X-Control","X-Service"};
+  server.collectHeaders(headers, 2);
+  server.on("/service",HTTP_GET,[]{
+    server.sendHeader("Cache-Control","no-store");
+    server.sendHeader("X-Frame-Options","DENY");
+    server.send_P(200,"text/html; charset=utf-8",page);
+  });
+#ifdef WITH_OLED
+  server.on("/api/service",HTTP_POST,[]{
+    service::manage(server,webUpdate::stopped());
+  });
+#endif
   server.on("/", HTTP_GET, [] {
+    server.sendHeader("X-Frame-Options","DENY");
     if (auth())
       server.send_P(200, "text/html; charset=utf-8", page);
   });
@@ -177,6 +197,17 @@ void startWeb() {
     server.send(200, "application/json", statusJSON());
   });
 #ifdef WITH_OLED
+  server.on("/api/oled",HTTP_GET,[]{
+    if(!auth())return;
+    static uint8_t snapshot[sizeof mirror];
+    portENTER_CRITICAL(&mirrorLock);
+    const bool ok=mirrorOK;
+    const auto sent=mirrorTime;
+    memcpy(snapshot,mirror,sizeof mirror);
+    portEXIT_CRITICAL(&mirrorLock);
+    if(!ok || uint32_t(clockMs()-sent)>1500)return server.send(503);
+    server.send_P(200,"application/octet-stream",reinterpret_cast<const char*>(snapshot),sizeof snapshot);
+  });
   server.on("/api/plan", HTTP_GET, [] {
     if (auth())
       server.send(200, "application/json", planJSON());
