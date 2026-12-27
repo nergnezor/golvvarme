@@ -1,6 +1,7 @@
 #pragma once
 #include "ota.h"
 #include "migrate.h"
+#include "service.h"
 #include <WebServer.h>
 #include <esp_app_desc.h>
 #include <esp_ota_ops.h>
@@ -55,7 +56,7 @@ struct Transfer {
     auto &chunk = http.raw();
     if (chunk.status == RAW_START) {
       fail(401);
-      if (password.length() < 16 || !http.authenticate("admin", password.c_str()))
+      if (!service::allowed(http) && (password.length() < 16 || !http.authenticate("admin", password.c_str())))
         return;
       if (nonce.length() != 48 || http.header("X-Control") != nonce)
         return fail(403);

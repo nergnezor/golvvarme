@@ -11,10 +11,45 @@ h1{color:#92dfd3}button,input{font:inherit;max-width:100%;margin:1rem 0}button{b
 <input hidden id="file" type="file" accept=".bin">
 <button hidden id="go">Installera</button>
 <p id="msg" role="status"></p>
+<details hidden id="service"><summary>Servicelänk</summary>
+<p>Den som har länken får uppdatera kortet utan lösenord. Den gäller tills du återkallar eller ersätter den. Använd bara på betrott lokalt nät.</p>
+<button id="create">Skapa ny länk</button> <button id="revoke">Återkalla</button>
+<textarea id="link" readonly hidden style="width:100%" rows="5"></textarea>
+<p id="result" role="status"></p></details>
 <script>
 const el=id=>document.getElementById(id),info=el('info'),file=el('file'),go=el('go'),msg=el('msg')
+const headers={}
 async function start(){
- const s=await (await fetch('/api/status',{cache:'no-store'})).json()
+ const delegated=location.pathname==='/service'
+ if(delegated){
+  const ticket=location.hash.slice(1)
+  if(!/^[a-f0-9]{48}$/.test(ticket)){info.textContent='Öppna hela servicelänken.';return}
+  headers['X-Service']=ticket
+ }
+ const res=await fetch('/api/status',{headers,cache:'no-store'})
+ if(!res.ok){info.textContent='Åtkomst saknas. Öppna startsidan med administratörskontot.';return}
+ const s=await res.json()
+ if(!delegated){
+  el('service').hidden=false
+  for(const action of ['create','revoke'])el(action).onclick=async()=>{
+   const out=el('link')
+   out.hidden=true
+   out.value=''
+   el('result').textContent='Kontrollerar…'
+   try{
+    const reply=await fetch('/api/service',{method:'POST',headers:{'X-Control':s.nonce,'Content-Type':'text/plain'},body:action})
+    if(!reply.ok)throw Error()
+    if(action==='create'){
+     const key=await reply.text()
+     if(!/^[a-f0-9]{48}$/.test(key))throw Error()
+     out.value=location.origin+'/service#'+key
+     out.hidden=false
+     out.select()
+    }
+    el('result').textContent=action==='create'?'Kopiera länken och håll den privat.':'Länken är återkallad.'
+   }catch{el('result').textContent='Åtgärden kunde inte bekräftas.'}
+  }
+ }
  const step=s.step
  info.textContent=['Spärrad. Kontrollera kortet via USB.','Steg 1 · Välj samma bridge.bin igen för att flytta till första startplatsen.',
  'Steg 2 · Första startplatsen är aktiv. Tabellbytet tar bort den tomma filpartitionen och utökar båda programplatserna.',
@@ -38,10 +73,10 @@ async function start(){
   go.disabled=true
   msg.textContent='Arbetar… Låt strömmen vara på.'
   try{
-   const r=await fetch(step===2?'/api/migrate':'/api/firmware',{method:'POST',headers:{'X-Control':s.nonce,'Content-Type':step===2?'text/plain':'application/octet-stream'},body})
+   const r=await fetch(step===2?'/api/migrate':'/api/firmware',{method:'POST',headers:{...headers,'X-Control':s.nonce,'Content-Type':step===2?'text/plain':'application/octet-stream'},body})
    if(!r.ok)throw Error()
    msg.textContent='Startar om…'
-   setTimeout(()=>location.replace('/'),12000)
+   setTimeout(()=>location.reload(),12000)
   }catch{msg.textContent='Kunde inte bekräfta resultatet. Bryt inte strömmen. Kontrollera status via webben eller USB.'}
  }
 }
