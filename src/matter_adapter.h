@@ -13,6 +13,12 @@ bool publishZone(unsigned i) {
          fabs(t.getHeatingSetpoint() - cfg.target[i]) <= 0.02;
 }
 void startMatter() {
+  // Use fresh per-boot commissioning credentials instead of the SDK test PIN.
+  bool configured = false;
+  for (int attempt = 0; attempt < 8 && !configured; ++attempt)
+    configured = Matter.setSetupPasscode(1 + esp_random() % 99999998u);
+  if (!configured || !Matter.setSetupDiscriminator(esp_random() & 0xfff))
+    return;
   for (auto &t : thermostats) {
     if (!t.begin(MatterThermostat::THERMOSTAT_SEQ_OP_HEATING))
       return;
@@ -23,6 +29,8 @@ void startMatter() {
     });
   }
   Matter.begin();
+  if (!Matter.isStackStarted())
+    return;
   for (unsigned i = 0; i < N; i++) {
     if (!publishZone(i))
       return;

@@ -6,7 +6,7 @@
 #include "page.h"
 
 #ifdef WITH_MATTER
-#include "matter_adapter.h"
+#include "matter_web.h"
 #endif
 namespace floorctrl {
 
@@ -139,6 +139,9 @@ void startWeb() {
     }
     server.send(200, "application/json", statusJSON(true));
   });
+#ifdef WITH_MATTER
+  matterRoutes();
+#endif
   installRoutes();
   server.begin();
   online = true;

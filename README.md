@@ -220,3 +220,25 @@ Verktyget kontrollerar checksummor, layout, variant och stoppstatus innan
 det skickar firmware.bin. Checksummorna verifierar inte vem som gjort bygget.
 Efter omstart, verifiera givare, spärr och utgångar enligt USB-avsnittet
 innan du godkänner drift igen. Matter-varianten uppdateras via USB.
+
+## Parkoppla från webben (Matter-varianten)
+
+Anslut till samma betrodda hemnät som centralen och stäng reservnätet.
+Logga in som admin på centralens IP-adress och välj **Matter**. Direktvägen är
+`/matter`. Tryck **Visa parkopplingskod**. Om parkopplingen har stängts
+öppnar knappen ett nytt femminutersfönster via hemnätet för en oparad enhet.
+Skanna med Google Home eller SmartThings från en annan skärm eller mata in
+siffrorna på samma mobil. Vid omstart skapas nya startuppgifter.
+Koden döljs efter två minuter eller när sidan hamnar i bakgrunden.
+Att dölja koden stänger inte ett redan öppet Matter-fönster.
+
+Efter första parkopplingen används den anslutna appens funktion för att dela
+enheten med nästa ekosystem. Enheten kan visa att den har en registrerad
+styrenhet, men kan inte garantera att en viss app är online.
+Det går inte att fabriksåterställa eller ta bort parkopplingar från denna sida.
+Google Home och SmartThings kan kräva utvecklarregistrering för testprodukter.
+
+QR-renderaren qrcode-generator 1.4.4 (MIT) kontrolleras mot en fast checksumma
+och byggs in med licenstext i Matter-bygget. Webbläsaren skapar bilden lokalt.
+Koder finns endast i svar på ett autentiserat knapptryck och via USB-kommandot
+pair, aldrig i vanliga statusanrop. HTTP saknar transportkryptering.
