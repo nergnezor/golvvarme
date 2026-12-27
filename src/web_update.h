@@ -4,6 +4,7 @@
 #endif
 #include <WebServer.h>
 #include <esp_app_desc.h>
+#include <esp_app_format.h>
 #include <esp_ota_ops.h>
 
 namespace floorctrl {
