@@ -1,5 +1,7 @@
 # OLED + Matter med återkallbar servicelänk
 
+Öppna **Visa OLED-skärmen live** på startsidan. Bilden visar den senaste bildbuffert som skickats till skärmen med lyckad I²C-överföring. Vyn hämtar en bild per sekund medan panelen och fliken syns. Vid utebliven bild visas ett fel. Den kan inte avgöra om själva panelen lyser.
+
 Den privata länken från oled-migration fungerar även efter uppdatering till denna version. Den ger åtkomst till zoner, Matter-parkoppling och firmware utan knapp eller tidsgräns. Hantera länken via den vanliga inloggade startsidan under Servicelänk. Den gäller tills du återkallar eller ersätter den. Dela den inte. HTTP är okrypterat. Använd endast ett betrott lokalt nät. Vid ändrad adress ska länken bara användas efter att enheten har identifierats.
 
 # OLED + Matter med webbuppdatering

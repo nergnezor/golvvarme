@@ -2,11 +2,20 @@
 import hashlib
 from pathlib import Path
 import sys
+import time
 import urllib.request
 
 
 def fetch(url, digest):
-    data = urllib.request.urlopen(url, timeout=25).read()
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=25) as response:
+                data = response.read()
+            break
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            time.sleep(2 ** attempt)
     if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("QR asset checksum mismatch")
     return data.decode("utf-8")
