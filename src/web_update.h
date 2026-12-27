@@ -1,5 +1,7 @@
 #pragma once
+#ifndef WITH_MATTER
 #include "ota.h"
+#endif
 #include <WebServer.h>
 #include <esp_app_desc.h>
 #include <esp_ota_ops.h>
@@ -8,7 +10,11 @@ namespace floorctrl {
 namespace webUpdate {
 // ESP-IDF places this marker immediately after the app descriptor in the first segment.
 __attribute__((section(".rodata_custom_desc"), used))
+#ifdef WITH_MATTER
+static const char variant[] = "golvvarme-oled-matter-v1";
+#else
 static const char variant[] = "golvvarme-esp32dev-oled-v1";
+#endif
 constexpr size_t descriptorOffset = sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t);
 constexpr size_t markerOffset = descriptorOffset + sizeof(esp_app_desc_t);
 static_assert(markerOffset == 288, "Update the firmware file readers");
@@ -23,7 +29,10 @@ String buildId() {
 
 bool stopped() {
   const auto state = runtime.snapshot();
-  if (ota || !storageOK || !state.watchdogOK || state.armed || state.out.pump || prefs.wasArmed())
+#ifndef WITH_MATTER
+  if (ota) return false;
+#endif
+  if (!storageOK || !state.watchdogOK || state.armed || state.out.pump || prefs.wasArmed())
     return false;
   for (bool valve : state.out.valve)
     if (valve)

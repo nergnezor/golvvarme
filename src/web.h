@@ -13,6 +13,11 @@
 #endif
 namespace floorctrl {
 WebServer server(80);
+}
+#ifdef WITH_MATTER
+#include "matter_web.h"
+#endif
+namespace floorctrl {
 String statusJSON() {
   const auto state = runtime.snapshot();
   JsonDocument d;
@@ -190,6 +195,9 @@ void startWeb() {
   });
   server.on("/api/firmware", HTTP_POST, [] { webUpdate::transfer.finish(server); },
             [] { webUpdate::transfer.receive(server); });
+#endif
+#ifdef WITH_MATTER
+  matterRoutes();
 #endif
   server.begin();
   online = true;

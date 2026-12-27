@@ -1,3 +1,33 @@
+# OLED + Matter med webbuppdatering
+
+Den här grenen kombinerar planritningen på OLED med Matter. Använd **bara**
+artefakten golvvarme-oled-matter från denna gren. Den har två app-partitioner
+på 1 984 KiB och kräver en klassisk ESP32 med 4 MiB flash.
+Webbuppdateraren i esp32dev-oled kan inte installera den första versionen.
+
+* Koppla bort laster, stoppa styrningen och verifiera stoppet. Spara en privat
+  säkerhetskopia inklusive kalibrering, rumsnamn och nätverksinställningar.
+  Räkna med att NVS kan raderas. Kontrollera flashstorlek och kortets identitet.
+* Första installation vid byte av partitionstabell görs med factory.bin över
+  USB vid adress 0. Den befintliga mindre OLED-partitionen räcker inte.
+* Använd USB-konfigurationen nedan om nätverksuppgifterna saknas. Öppna
+  centralens LAN-adress och logga in. Välj Matter eller gå till /matter.
+  Tryck på Visa parkopplingskod och ange siffrorna i appen på samma mobil,
+  eller skanna QR-bilden på en annan skärm. Efter anslutning delas enheten
+  till nästa app från den första. Testprodukter kan kräva utvecklarkonto.
+* Nästa uppdatering kan installeras med firmware.bin för OLED + Matter
+  via Uppdatera firmware när styrningen är stoppad. Installera aldrig en
+  fil för standard, gamla OLED eller enbart Matter. Koden förutsätter ett
+  privat betrott LAN. HTTP saknar transportkryptering.
+* Bygg med bash build-matter.sh oled. QR-biblioteket byggs in lokalt.
+  Den här grenen utgår från er/oled och saknar main-grenens reservnät.
+  Behåll GPIO 27 för givarna och GPIO 5/4 för OLED. Prova på bänk först.
+
+## Ursprunglig dokumentation för er/oled
+
+Nedan gäller anvisningarna för de äldre varianterna. Vid skillnader gäller
+anvisningarna ovan för OLED + Matter.
+
 # Golvvärme för fem rum
 
 Firmware för bänkprov med klassisk ESP32, fem tretråds DS18B20 på GPIO 4 och

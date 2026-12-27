@@ -66,6 +66,7 @@ form{justify-content:space-between}
 <option value="168" selected>7 dygn</option></select></label></header>
 <p id="state">Hämtar status…</p><article id="chart" hidden><div id="legend"></div><canvas aria-label="Simulerade temperaturer i fem zoner"></canvas></article>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
+<p id="pairing" hidden><a style="color:var(--violet)" href="/matter">Matter · Google Home och SmartThings →</a></p>
 <div id="notice" role="status"></div><main></main>
 <details id="plan" hidden><summary>Placera zoner på OLED-skärmen</summary>
 <div id="editor"><svg id="floor" viewBox="-1 7 66 122" aria-label="Nedre plan">
@@ -77,7 +78,7 @@ form{justify-content:space-between}
 <h2>Givare</h2><pre id="scan"></pre>
 <form id="firmware" hidden>
 <h2>Uppdatera firmware</h2><small id="build"></small>
-<p>Välj firmware.bin för esp32dev-oled från en betrodd källa. Kortet startar om efter installationen.</p>
+<p>Välj firmware.bin för <b id="model">esp32dev-oled</b> från en betrodd källa. Kortet startar om efter installationen.</p>
 <p id="blocked">Uppdatering spärrad. Regleringen måste vara stoppad och kortet redo.</p>
 <input id="binary" type="file" accept=".bin" aria-label="Firmware för OLED" required>
 <button id="install" disabled>Installera</button>
@@ -228,7 +229,9 @@ async function loadPlan(s){
 const updateForm=el('#firmware'),fileInput=el('#binary'),updateButton=el('#install')
 const updateNote=el('#updateNote'),meter=el('#progress')
 let uploading=false,canUpdate=false,firmwareType
-function updateState(s){
+function el('#pairing').hidden=!('matterReady' in s)
+ el('#model').textContent=s.firmwareType==='golvvarme-oled-matter-v1'?'OLED + Matter':'esp32dev-oled'
+ updateState(s){
  updateForm.hidden=!s.oledBuild
  firmwareType=s.firmwareType
  canUpdate=!!s.canUpdate
@@ -265,9 +268,9 @@ updateForm.onsubmit=async e=>{
  try{
   const header=new Uint8Array(await file.slice(0,320).arrayBuffer())
   const marker=firmwareType
-  if(file.size<4096||file.size>0x140000||header[0]!==233||
+  if(file.size<4096||file.size>(marker==="golvvarme-oled-matter-v1"?0x1f0000:0x140000)||header[0]!==233||
      new TextDecoder().decode(header.slice(288,288+marker.length))!==marker)
-    throw Error('Välj firmware.bin för esp32dev-oled med stöd för webbuppdatering.')
+    throw Error('Välj firmware.bin för rätt OLED-variant.')
   const id=Array.from(header.slice(176,184),v=>v.toString(16).padStart(2,'0')).join('')
   if(!confirm('Installera '+id+' och starta om kortet? Låt strömmen vara på.'))return
   const oldKey=key
@@ -305,6 +308,8 @@ async function refresh(){
  let s=await r.json()
  if(uploading)return
  key=s.nonce
+ el('#pairing').hidden=!('matterReady' in s)
+ el('#model').textContent=s.firmwareType==='golvvarme-oled-matter-v1'?'OLED + Matter':'esp32dev-oled'
  updateState(s)
  loadPlan(s).catch(()=>{})
  if(s.oledBuild&&new URLSearchParams(location.search).get('updated')===s.oledBuild){
