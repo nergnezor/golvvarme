@@ -1,0 +1,6 @@
+matterGeneric:
+  - id: "nerg/golvvarme-five"
+    deviceLabel: Golvvärme
+    deviceTypes:
+      - id: 0x0301
+    deviceProfileName: golvvarme-five

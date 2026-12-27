@@ -1,0 +1,5 @@
+name: Golvvarme fem zoner
+packageKey: nerg-golvvarme-five-v1
+permissions:
+  matter: {}
+description: Fem separata värmezoner för en Matter-enhet med fem termostater.

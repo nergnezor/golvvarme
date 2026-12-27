@@ -1,0 +1,49 @@
+name: golvvarme-five
+components:
+  - id: main
+    label: Zon 01
+    capabilities:
+      - id: temperatureMeasurement
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Thermostat
+  - id: zone2
+    label: Zon 02
+    capabilities:
+      - id: temperatureMeasurement
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+    categories:
+      - name: Thermostat
+  - id: zone3
+    label: Zon 03
+    capabilities:
+      - id: temperatureMeasurement
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+    categories:
+      - name: Thermostat
+  - id: zone4
+    label: Zon 04
+    capabilities:
+      - id: temperatureMeasurement
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+    categories:
+      - name: Thermostat
+  - id: zone5
+    label: Zon 05
+    capabilities:
+      - id: temperatureMeasurement
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+    categories:
+      - name: Thermostat
