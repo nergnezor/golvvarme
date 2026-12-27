@@ -6,6 +6,7 @@
 
 void setup() {
   Serial.begin(115200);
+  floorctrl::migration::mode = floorctrl::migration::inspect();
   floorctrl::loadSettings();
   floorctrl::startNetwork();
 #ifdef WITH_OLED

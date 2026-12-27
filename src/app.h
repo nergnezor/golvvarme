@@ -65,6 +65,7 @@ void loadSettings() {
     if (storageOK && prefs.wasArmed() && !prefs.persistArm(false))
       storageOK = false;
   }
-  runtime.begin(cfg, resume);
+  (void)resume;
+  runtime.begin(cfg, false);
 }
 } // namespace floorctrl

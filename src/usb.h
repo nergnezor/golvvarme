@@ -19,6 +19,7 @@ bool usbCommand(JsonDocument &d) {
       storageOK = false;
     return ok;
   }
+  if (cmd != "wifi") return false;
   if (cmd == "zone")
     return change(d, true);
 #ifdef WITH_MATTER

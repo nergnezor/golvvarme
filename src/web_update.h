@@ -1,5 +1,6 @@
 #pragma once
 #include "ota.h"
+#include "migrate.h"
 #include <WebServer.h>
 #include <esp_app_desc.h>
 #include <esp_ota_ops.h>
@@ -12,6 +13,10 @@ static const char variant[] = "golvvarme-esp32dev-oled-v1";
 constexpr size_t descriptorOffset = sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t);
 constexpr size_t markerOffset = descriptorOffset + sizeof(esp_app_desc_t);
 static_assert(markerOffset == 288, "Update the firmware file readers");
+
+const char *expected(){
+  return migration::mode == migration::Mode::Converted ? migration::target : variant;
+}
 
 String buildId() {
   const auto *digest = esp_app_get_description()->app_elf_sha256;
@@ -57,6 +62,12 @@ struct Transfer {
       if (!stopped())
         return fail(409);
       slot = esp_ota_get_next_update_partition(nullptr);
+      using migration::Mode;
+      const auto mode=migration::mode;
+      if (migration::busy || (mode!=Mode::Move && mode!=Mode::Converted) ||
+          migration::inspect()!=mode || !slot ||
+          slot->address!=(mode==Mode::Move ? 0x10000 : 0x200000) ||
+          slot->size!=(mode==Mode::Move ? 0x140000 : 0x1f0000)) return fail(409);
       const int length = http.clientContentLength();
       if (!slot || length < 4096 || size_t(length) > slot->size)
         return fail(413);
@@ -70,7 +81,10 @@ struct Transfer {
     if (chunk.status == RAW_WRITE) {
       if (!writing) {
         if (chunk.currentSize < markerOffset + sizeof variant || chunk.buf[0] != 0xe9 ||
-            memcmp(chunk.buf + markerOffset, variant, sizeof variant))
+            memcmp(chunk.buf + markerOffset, expected(), strlen(expected())+1) ||
+            (migration::mode==migration::Mode::Move &&
+             memcmp(chunk.buf+descriptorOffset+offsetof(esp_app_desc_t,app_elf_sha256),
+                    esp_app_get_description()->app_elf_sha256,32)))
           return fail(422);
         if (esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK)
           return fail(500);

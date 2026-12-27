@@ -23,7 +23,8 @@ String statusJSON() {
   d["demo"] = showDemo(state, demoRequested);
 #ifdef WITH_OLED
   d["oledBuild"] = webUpdate::buildId();
-  d["firmwareType"] = webUpdate::variant;
+  d["firmwareType"] = webUpdate::expected();
+  d["step"] = migration::busy ? 0 : int(migration::mode);
   d["canUpdate"] = webUpdate::stopped();
   d["displayFrames"] = displayFrames.load();
   d["displayLate"] = displayLate.load();
@@ -138,59 +139,22 @@ void startWeb() {
     if (auth())
       server.send(200, "application/json", statusJSON());
   });
-  server.on("/api/demo", HTTP_GET, [] {
-    if (!auth())
-      return;
-    if (!showDemo(runtime.snapshot(), demoRequested)) {
-      server.send(404);
-      return;
-    }
-    const float end = demoHour();
-    String history;
-    history.reserve(3600);
-    history += '[';
-    for (unsigned i = 0; i < N; ++i) {
-      history += i ? ",[" : "[";
-      for (unsigned h = 0; h <= weekHours; ++h) {
-        if (h)
-          history += ',';
-        history += int(lroundf(10 * demoTemperature(i, end - weekHours + h)));
-      }
-      history += ']';
-    }
-    history += ']';
-    server.send(200, "application/json", history);
-  });
-  server.on("/api/zone", HTTP_POST, [] {
-    if (!auth())
-      return;
-    if (server.header("X-Control") != nonce) {
-      server.send(403);
-      return;
-    }
-    JsonDocument d;
-    if (server.arg("plain").length() > 256 || deserializeJson(d, server.arg("plain")) ||
-        !change(d, false)) {
-      server.send(400, "text/plain", "Ogiltig zon eller inställning");
-      return;
-    }
-    server.send(200, "application/json", statusJSON());
-  });
-#ifdef WITH_OLED
-  server.on("/api/plan", HTTP_GET, [] {
-    if (auth())
-      server.send(200, "application/json", planJSON());
-  });
-  server.on("/api/plan", HTTP_POST, [] {
-    if (!auth())
-      return;
-    if (nonce.length() != 48 || server.header("X-Control") != nonce)
-      return server.send(403);
-    server.send(applyLayout(server.arg("plain"), true) ? 200 : 400);
+  server.on("/api/migrate", HTTP_POST, [] {
+    if (!auth()) return;
+    if (nonce.length()!=48 || server.header("X-Control")!=nonce ||
+        server.arg("plain")!="BYT TABELL") return server.send(403);
+    if (migration::busy || webUpdate::transfer.writing || !webUpdate::stopped() ||
+        migration::mode!=migration::Mode::Ready || migration::inspect()!=migration::Mode::Ready)
+      return server.send(409);
+    migration::busy=true;
+    if (!migration::replaceTable()) return server.send(500);
+    server.send(200,"text/plain","OK");
+    delay(500);
+    ESP.restart();
   });
   server.on("/api/firmware", HTTP_POST, [] { webUpdate::transfer.finish(server); },
             [] { webUpdate::transfer.receive(server); });
-#endif
+
   server.begin();
   online = true;
 }
