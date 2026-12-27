@@ -52,6 +52,13 @@ bool refreshDisplay() {
     initialized = false;
     return false;
   }
+  static_assert(sizeof mirror == sizeof frame, "OLED frame size");
+  const auto sent = clockMs();
+  portENTER_CRITICAL(&mirrorLock);
+  memcpy(mirror, frame, sizeof mirror);
+  mirrorTime = sent;
+  mirrorOK = true;
+  portEXIT_CRITICAL(&mirrorLock);
   initialized = true;
   return true;
 }
@@ -63,8 +70,12 @@ void displayTask(void *) {
     const bool ok = refreshDisplay();
     if (ok)
       ++displayFrames;
-    else
+    else {
+      portENTER_CRITICAL(&mirrorLock);
+      mirrorOK = false;
+      portEXIT_CRITICAL(&mirrorLock);
       ++displayErrors;
+    }
     phase = (phase + 1) % 3;
     const TickType_t ticks = ok ? (phase ? 33 : 34) : 1000;
     if (xTaskDelayUntil(&next, pdMS_TO_TICKS(ticks)) == pdFALSE) {

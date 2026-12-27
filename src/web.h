@@ -202,6 +202,17 @@ void startWeb() {
     server.send(200, "application/json", statusJSON());
   });
 #ifdef WITH_OLED
+  server.on("/api/oled",HTTP_GET,[]{
+    if(!auth())return;
+    static uint8_t snapshot[sizeof mirror];
+    portENTER_CRITICAL(&mirrorLock);
+    const bool ok=mirrorOK;
+    const auto sent=mirrorTime;
+    memcpy(snapshot,mirror,sizeof mirror);
+    portEXIT_CRITICAL(&mirrorLock);
+    if(!ok || uint32_t(clockMs()-sent)>1500)return server.send(503);
+    server.send_P(200,"application/octet-stream",reinterpret_cast<const char*>(snapshot),sizeof snapshot);
+  });
   server.on("/api/plan", HTTP_GET, [] {
     if (auth())
       server.send(200, "application/json", planJSON());

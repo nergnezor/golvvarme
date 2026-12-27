@@ -49,6 +49,10 @@ form{justify-content:space-between}
 #firmware h2{margin:0}#firmware p,#progress{width:100%;margin:.2rem 0}
 #binary{max-width:100%;min-width:0}#install:disabled{opacity:.55;cursor:default}
 #progress{accent-color:var(--gold)}#updateNote{color:var(--gold)}
+#mirror{margin:1rem 0;padding:1rem;background:#12141f;border-radius:16px}
+#mirror summary{cursor:pointer;font-weight:bold;color:#92dfd3}
+#screen{width:min(192px,100%);height:auto;image-rendering:pixelated;background:black;margin:1rem auto;border:6px solid black;border-radius:6px}
+#live{text-align:center;margin:0;color:#ccd1de}
 #plan{--line:var(--violet);padding:1rem;background:#12141f;border-radius:16px;margin-top:1.5rem}
 #plan summary{cursor:pointer;color:var(--violet);font-weight:bold}
 #editor{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:1.5rem;margin-top:1rem}
@@ -68,6 +72,9 @@ form{justify-content:space-between}
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
 <p id="pairing" hidden><a style="color:var(--violet)" href="/matter">Matter · Google Home och SmartThings →</a></p>
 <div id="notice" role="status"></div><main></main>
+<details id="mirror" hidden><summary>Visa OLED-skärmen live</summary>
+<canvas id="screen" width="64" height="128" aria-label="Skärmbild från golvvärmens OLED"></canvas>
+<p id="live" role="status">Väntar på bild…</p></details>
 <details id="plan" hidden><summary>Placera zoner på OLED-skärmen</summary>
 <div id="editor"><svg id="floor" viewBox="-1 7 66 122" aria-label="Nedre plan">
 <path id="walls" stroke="#a9b5cb" stroke-width="1" stroke-linecap="square" fill="none"/><g id="pins"></g></svg>
@@ -102,7 +109,7 @@ const temp=v=>(v/10).toFixed(1).replace('.',',')+' °C'
 let series,updated=0
 const visible=new Set([0,1,2,3,4])
 function redraw(){
- const c=el('canvas')
+ const c=el('#chart canvas')
  if(!series||el("#chart").hidden)return
  const hours=Number(el('select').value)
  const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio
@@ -263,6 +270,7 @@ const updateForm=el('#firmware'),fileInput=el('#binary'),updateButton=el('#insta
 const updateNote=el('#updateNote'),meter=el('#progress')
 let uploading=false,canUpdate=false,firmwareType
 function updateState(s){
+ el('#mirror').hidden=!s.oledBuild
  updateForm.hidden=!s.oledBuild
  firmwareType=s.firmwareType
  canUpdate=!!s.canUpdate
@@ -394,5 +402,35 @@ async function refresh(){
  redraw()
  }catch{el('#state').textContent='Kontakt saknas · Värden kan vara gamla'}
 }
+function paintOLED(bytes,pixels){
+ for(let y=0;y<128;y++)for(let x=0;x<64;x++){
+  const i=4*(64*y+x)
+  const lit=bytes[(7-(x>>3))*128+y] & (128>>(x&7))
+  pixels[i]=pixels[i+1]=pixels[i+2]=lit?255:0
+  pixels[i+3]=255
+ }
+}
+const mirror=el('#mirror'),screenCtx=el('#screen').getContext('2d'),live=el('#live')
+let reading=false
+async function showOLED(){
+ if(reading||!mirror.open||mirror.hidden||document.hidden||uploading)return
+ reading=true
+ try{
+  const r=await apiFetch('/api/oled',{cache:'no-store',signal:AbortSignal.timeout(3000)})
+  if(!r.ok)throw Error(r.status===503?'OLED-skärmen svarar inte.':'Kunde inte hämta bilden.')
+  const bytes=new Uint8Array(await r.arrayBuffer())
+  if(bytes.length!==1024)throw Error('Fel bildstorlek.')
+  const image=screenCtx.createImageData(64,128)
+  paintOLED(bytes,image.data)
+  screenCtx.putImageData(image,0,0)
+  if(live.textContent!=='Live · 1 bild/s')live.textContent='Live · 1 bild/s'
+ }catch(e){
+  screenCtx.clearRect(0,0,64,128)
+  live.textContent=e.name==='Error'?e.message:'Anslutningen till kortet bröts.'
+ }finally{reading=false}
+}
+mirror.ontoggle=showOLED
+document.addEventListener('visibilitychange',showOLED)
+setInterval(showOLED,1000)
 refresh();setInterval(refresh,10000)
 </script></html>)HTML";

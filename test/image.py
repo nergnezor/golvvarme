@@ -24,6 +24,7 @@ def validate(variant, factory, app):
         assert parts[0, 17] == (0x200000, 0x1f0000)
         assert size == 0x1f0000 and parts[1, 0] == (0xe000, 0x2000)
         assert app[288:].startswith(b"golvvarme-oled-matter-v1\0")
+        assert b"/api/oled" in app and b"/api/service" in app
         assert b"/api/matter/pair" in app and b"/api/firmware" in app
     if variant == "standard":
         assert parts[0, 17] == (0x150000, 0x140000)

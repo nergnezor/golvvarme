@@ -14,6 +14,10 @@ static String labels[N], password, nonce;
 static bool storageOK, online;
 static std::atomic<bool> demoRequested{false};
 #ifdef WITH_OLED
+static portMUX_TYPE mirrorLock = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t mirror[1024];
+static uint32_t mirrorTime;
+static bool mirrorOK;
 static std::atomic<unsigned> displayFrames{0}, displayLate{0}, displayErrors{0};
 static std::atomic<int> displayContrast{-1};
 #endif
