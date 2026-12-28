@@ -3,7 +3,22 @@
 #include <Matter.h>
 
 namespace floorctrl {
-MatterThermostat thermostats[N];
+// Arduino 3.3.13 caches 16 C and OFF on begin(). If a persisted attribute
+// already equals the requested value, its setter does not refresh this cache.
+class ZoneThermostat : public MatterThermostat {
+public:
+  bool readPersisted() {
+    using namespace chip::app::Clusters;
+    esp_matter_attr_val_t heat{}, mode{};
+    if (!getAttributeVal(Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id, &heat) ||
+        !getAttributeVal(Thermostat::Id, Thermostat::Attributes::SystemMode::Id, &mode))
+      return false;
+    heatingSetpointTemperature = heat.val.i16;
+    currentMode = static_cast<ThermostatMode_t>(mode.val.u8);
+    return true;
+  }
+};
+ZoneThermostat thermostats[N];
 bool matterReady;
 bool publishZone(unsigned i) {
   auto mode = cfg.enabled[i] ? MatterThermostat::THERMOSTAT_MODE_HEAT
@@ -32,7 +47,7 @@ void startMatter() {
   if (!Matter.isStackStarted())
     return;
   for (unsigned i = 0; i < N; i++) {
-    if (!publishZone(i))
+    if (!thermostats[i].readPersisted() || !publishZone(i))
       return;
   }
   matterReady = true;

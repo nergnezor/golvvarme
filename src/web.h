@@ -24,6 +24,7 @@ String statusJSON() {
   JsonDocument d;
 #ifdef WITH_MATTER
   d["matterReady"] = matterReady;
+  d["matterStack"] = Matter.isStackStarted();
 #endif
   d["armed"] = state.armed;
   d["demo"] = showDemo(state, demoRequested);

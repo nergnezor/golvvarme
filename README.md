@@ -99,6 +99,8 @@ Använd alltid OLED-varianten vid OTA.
 * **Anslut DS18B20 till GPIO 27 på OLED-kortet.** Reläerna har samma GPIO som i standardbygget.
 * När aktuell och önskad temperatur skiljer sig vid en decimals precision
   visas aktuell temperatur överst och börvärdet på ljus botten under.
+  Båda använder samma stora siffror. Om flera zoner delar rum växlar
+  visningen mellan de två värdena i hela grader.
   I grafvyn står börvärdet till höger. Vid samma temperatur visas ett enda
   stort värde i hela grader. Saknad mätning visas som två streck. Under
   **Placera zoner på OLED-skärmen** kan du flytta zonerna och spara

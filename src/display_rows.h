@@ -51,19 +51,43 @@ inline bool showTarget(float actual, float target) {
          lroundf(actual * 10) != lroundf(target * 10);
 }
 
-// Both rows fit the existing 17 by 13 pixel label area.
+// Keep the original double-size digits (6 x 10). Pack the decimal point
+// tightly so even 28.0 fits inside a 25-pixel wide label.
 inline void reading(Frame &frame, int x, int y, float c, const uint8_t *font, bool inverse) {
-  char text[8];
   const int tenths = int(lroundf(c * 10));
-  if (tenths < -99 || tenths > 999)
-    temperature(text, c);
-  else
-    snprintf(text, sizeof text, "%s%d,%d", tenths < 0 ? "-" : "", abs(tenths) / 10, abs(tenths) % 10);
-  if (inverse)
-    for (int dy = -3; dy <= 3; ++dy)
-      for (int dx = -8; dx <= 8; ++dx)
-        dot(frame, x + dx, y + dy);
-  label(frame, x - int(strlen(text)) * 2 + 1, y - 2, text, font, 1, inverse);
+  char whole[14];
+  snprintf(whole, sizeof whole, "%s%d", tenths < 0 ? "-" : "", abs(tenths) / 10);
+  const bool decimal = tenths % 10 && strlen(whole) <= 2;
+  const int width = int(strlen(whole)) * 8 - 2 + (decimal ? 10 : 0);
+  const int left = x - width / 2;
+  for (int dy = -6; dy <= 6; ++dy)
+    for (int dx = -12; dx <= 12; ++dx)
+      dot(frame, x + dx, y + dy, inverse);
+  label(frame, left, y - 5, whole, font, 2, inverse);
+  if (decimal) {
+    const int frac = left + width - 6;
+    for (int row = 3; row <= 4; ++row)
+      for (int col = 2; col <= 3; ++col)
+        dot(frame, frac - col, y + row, !inverse);
+    const char digit[] = {char('0' + abs(tenths) % 10), 0};
+    label(frame, frac, y - 5, digit, font, 2, inverse);
+  }
+}
+
+// Move a pair only as far as necessary to stay clear of walls.
+inline bool pairPosition(const Layout &layout, unsigned zone, Spot &pos) {
+  for (const auto &room : rooms) {
+    if (!room.contains(layout.zones[zone]) || room.right - room.left < 26 ||
+        room.bottom - room.top < 28)
+      continue;
+    pos.x = std::max(room.left + 13, std::min(room.right - 13, layout.zones[zone].x));
+    pos.y = std::max(room.top + 14, std::min(room.bottom - 14, layout.zones[zone].y));
+    for (unsigned j = 0; j < N; ++j)
+      if (j != zone && room.contains(layout.zones[j]))
+        return false;
+    return true;
+  }
+  return false;
 }
 
 constexpr unsigned spans[] = {7, 1, 3};
@@ -271,24 +295,32 @@ inline void renderPlan(Frame &frame, const Controller &state, const History &his
 
   for (unsigned i = 0; i < N; ++i) {
     const auto &p = layout.zones[i];
-    for (int y = -6; y <= 6; ++y)
-      for (int x = -8; x <= 8; ++x)
-        dot(frame, p.x + x, p.y + y, false);
     const float actual = history.weeks[i].values[63];
     const float target = state.cfg.target[i];
     if (showTarget(actual, target)) {
-      reading(frame, p.x, p.y - 4, actual, small, false);
-      reading(frame, p.x, p.y + 3, target, small, true);
-      continue;
+      Spot center{};
+      if (pairPosition(layout, i, center)) {
+        reading(frame, center.x, center.y - 7, actual, small, false);
+        reading(frame, center.x, center.y + 7, target, small, true);
+        continue;
+      }
     }
     char text[8];
-    temperature(text, actual);
+    for (int y = -6; y <= 6; ++y)
+      for (int x = -8; x <= 8; ++x)
+        dot(frame, p.x + x, p.y + y, false);
+    const bool alternate = showTarget(actual, target) && (now % 5000 >= 3000);
+    temperature(text, alternate ? target : actual);
+    if (alternate)
+      for (int y = -6; y <= 6; ++y)
+        for (int x = -8; x <= 8; ++x)
+          dot(frame, p.x + x, p.y + y);
     const int count = strlen(text);
     const int textY = p.y;
     if (count > 2)
       label(frame, p.x - 5, textY - 2, text, small);
     else
-      label(frame, p.x - (4 * count - 1), textY - 5, text, small, 2);
+      label(frame, p.x - (4 * count - 1), textY - 5, text, small, 2, alternate);
   }
 }
 
@@ -323,21 +355,21 @@ inline void renderGraphs(Frame &frame, const Controller &state, const History &h
     return renderPlan(frame, state, history, layout, small, now);
   for (unsigned i = 0; i < N; ++i) {
     const int center = 20 + 24 * i;
+    if (heating(state, history, i)) {
+      heatingBorder(frame, center - 12);
+      drawFire(frame, center - 12, now);
+    }
     const float actual = history.weeks[i].values[63];
     const float target = state.cfg.target[i];
     if (showTarget(actual, target)) {
-      reading(frame, 22, center + 3, actual, small, false);
-      reading(frame, 41, center + 3, target, small, true);
+      reading(frame, 18, center + 3, actual, small, false);
+      reading(frame, 45, center + 3, target, small, true);
     } else {
       char text[8];
       temperature(text, actual);
       constexpr int scale = 2;
       const int width = (6 * int(strlen(text)) - 1) * scale;
       label(frame, (64 - width) / 2, center - 2, text, large, scale, false, 11);
-    }
-    if (heating(state, history, i)) {
-      heatingBorder(frame, center - 12);
-      drawFire(frame, center - 12, now);
     }
   }
   drawChart(frame, history.weeks, days);
