@@ -1,7 +1,7 @@
-# OLED + Matter med stora siffror och trappa
+# OLED + Matter med två vyer
 
-Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 3dce5d32d90bb7a2e88ab02f13b3e432049ddbd4. När temperaturerna skiljer sig visas börvärdet på ljus botten.
+Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 9575c0431aba05ab7745873de0a902a6188f71ba. Webben visar planritning och sju dygn sida vid sida. Illustrationen använder exempeldata. På kortet växlar BOOT mellan de två vyerna.
 
-![OLED](target.gif)
+![OLED](preview.png)
 
 bridge.bin är endast för äldre layout. Se oled-migration om återställning och USB.
