@@ -42,6 +42,13 @@ bool applyLayout(const String &body, bool persist) {
 
 String planJSON() {
   JsonDocument doc;
+  for (const auto &room : rooms) {
+    auto bounds = doc["rooms"].add<JsonArray>();
+    bounds.add(room.left);
+    bounds.add(room.top);
+    bounds.add(room.right);
+    bounds.add(room.bottom);
+  }
   for (const auto &w : walls) {
     auto wall = doc["walls"].add<JsonArray>();
     wall.add(w.x1);

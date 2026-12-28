@@ -15,6 +15,7 @@ static bool storageOK, online;
 static std::atomic<bool> demoRequested{false};
 #ifdef WITH_OLED
 static portMUX_TYPE mirrorLock = portMUX_INITIALIZER_UNLOCKED;
+static float weekData[N][64];
 static uint8_t mirror[1024];
 static uint32_t mirrorTime;
 static bool mirrorOK;

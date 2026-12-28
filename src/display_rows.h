@@ -90,7 +90,7 @@ inline bool pairPosition(const Layout &layout, unsigned zone, Spot &pos) {
   return false;
 }
 
-constexpr unsigned spans[] = {7, 1, 3};
+constexpr unsigned spans[] = {7};
 constexpr unsigned spanCount = sizeof spans / sizeof spans[0];
 
 struct GraphButton {

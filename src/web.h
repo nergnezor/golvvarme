@@ -27,7 +27,9 @@ String statusJSON() {
   d["matterStack"] = Matter.isStackStarted();
 #endif
   d["armed"] = state.armed;
-  d["demo"] = showDemo(state, demoRequested);
+  const bool demo = showDemo(state, demoRequested);
+  d["demo"] = demo;
+  const float hour = demoHour();
 #ifdef WITH_OLED
   d["oledBuild"] = webUpdate::buildId();
   d["firmwareType"] = webUpdate::variant;
@@ -63,6 +65,10 @@ String statusJSON() {
     z["demand"] = state.zones[i].demand;
     z["valid"] = state.zones[i].valid;
     z["c"] = state.temperature(i);
+    const float shown = demo ? demoTemperature(i, hour) : state.temperature(i);
+    z["shown"] = shown;
+    z["heating"] = demo ? shown <= cfg.target[i] - 0.5f
+                         : state.out.valve[i] && (!cfg.managed || state.out.pump);
   }
   String result;
   serializeJson(d, result);
@@ -203,6 +209,16 @@ void startWeb() {
     server.send(200, "application/json", statusJSON());
   });
 #ifdef WITH_OLED
+  server.on("/api/week", HTTP_GET, [] {
+    if (!auth()) return;
+    static float copy[N][64];
+    portENTER_CRITICAL(&mirrorLock);
+    const bool ok = mirrorOK && uint32_t(clockMs() - mirrorTime) < 1500;
+    memcpy(copy, weekData, sizeof copy);
+    portEXIT_CRITICAL(&mirrorLock);
+    if (!ok) return server.send(503);
+    server.send_P(200, "application/octet-stream", reinterpret_cast<const char*>(copy), sizeof copy);
+  });
   server.on("/api/oled",HTTP_GET,[]{
     if(!auth())return;
     static uint8_t snapshot[sizeof mirror];

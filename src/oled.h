@@ -56,6 +56,8 @@ bool refreshDisplay() {
   const auto sent = clockMs();
   portENTER_CRITICAL(&mirrorLock);
   memcpy(mirror, frame, sizeof mirror);
+  for (unsigned i = 0; i < N; ++i)
+    memcpy(weekData[i], history[0].weeks[i].values, sizeof weekData[i]);
   mirrorTime = sent;
   mirrorOK = true;
   portEXIT_CRITICAL(&mirrorLock);
