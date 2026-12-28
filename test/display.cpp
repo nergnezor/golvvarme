@@ -35,6 +35,8 @@ int main() {
   bool active[N]{};
   Frame still{};
   drawRooms(still, initialLayout, active, 0);
+  assert(lit(still, 36, 116) && lit(still, 46, 97));
+  assert(rooms[3].contains(initialLayout.zones[3]));
   for (const auto &wall : walls)
     for (int x = wall.x1; x <= wall.x2; ++x)
       for (int y = wall.y1; y <= wall.y2; ++y)
