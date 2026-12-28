@@ -100,8 +100,8 @@ Använd alltid OLED-varianten vid OTA.
 * Startvyn visar temperaturen i hela grader på nedre plan. Under
   **Placera zoner på OLED-skärmen** kan du flytta zonerna och spara
   placeringen på kortet. Placeringen styr inte vilken ventil som öppnas.
-  Väggarna runt en aktiv zon vibrerar med varierande amplitud. Siffrorna i
-  aktiva zoner rör sig en pixel upp och ner under fyra sekunder.
+  Tre mjuka värmevågor stiger inom varje aktivt rum under en cykel på
+  4,8 sekunder. Väggar och temperaturer står stilla.
 * Grafvyn visar alla fem temperaturkurvor i en gemensam graf.
   Kurvorna är förskjutna i höjdled från zon 1 överst till zon 5 nederst.
   Alla kurvor använder samma temperaturskala.
@@ -134,7 +134,7 @@ eller vertikala linjer mellan två punkter på skärmen. X går från 0 till 63
 och Y från 8 till 127. Ange den minsta koordinaten först.
 Ange också `rooms` som rektanglar med vänsterkant, överkant, högerkant
 och nederkant på väggarnas koordinater. Markörens mittpunkt avgör vilket
-rum som animeras. Bara befintliga väggar längs rektangeln rör sig.
+rum som animeras. Vågorna stannar innanför rektangeln även vid dörröppningar.
 Den byggda filen innehåller ritningen. Dela den bara med betrodda mottagare.
 
 ### Uppdatera OLED-kortet via Wi-Fi

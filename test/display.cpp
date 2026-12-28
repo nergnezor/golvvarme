@@ -34,27 +34,30 @@ int main() {
   }
   bool active[N]{};
   Frame still{};
-  drawWalls(still, initialLayout, active, 0);
+  drawRooms(still, initialLayout, active, 0);
   for (const auto &wall : walls)
     for (int x = wall.x1; x <= wall.x2; ++x)
       for (int y = wall.y1; y <= wall.y2; ++y)
         assert(lit(still, x, y));
-  for (auto &on : active)
-    on = true;
-  bool moved = false;
-  for (uint32_t t = 0; t < 4000; t += 33) {
-    Frame vibrating{};
-    drawWalls(vibrating, initialLayout, active, t);
-    moved |= memcmp(vibrating, still, sizeof still) != 0;
-    for (const auto &wall : walls) {
-      assert(lit(vibrating, wall.x1, wall.y1));
-      assert(lit(vibrating, wall.x2, wall.y2));
+  for (unsigned i = 0; i < N; ++i) {
+    active[i] = true;
+    Frame first{};
+    drawRooms(first, initialLayout, active, 0);
+    bool moved = false;
+    for (uint32_t t = 0; t <= 4800; t += 16) {
+      Frame current{};
+      drawRooms(current, initialLayout, active, t);
+      moved |= memcmp(first, current, sizeof first) != 0;
+      if (t == 4800)
+        assert(memcmp(first, current, sizeof first) == 0);
+      for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 64; ++x)
+          if (lit(current, x, y) != lit(still, x, y))
+            assert(!lit(still, x, y) && rooms[i].contains({x, y}));
     }
-    for (int x = 0; x < 64; ++x)
-      for (int y = 0; y < 8; ++y)
-        assert(!lit(vibrating, x, y));
+    assert(moved);
+    active[i] = false;
   }
-  assert(moved);
   GraphButton button;
   button.poll(0, true);
   button.poll(15, false);
@@ -120,7 +123,6 @@ int main() {
   const uint8_t testFont[] = {0, 0, 3, 6, '2', 1, 0x7c, 0x04, 0x7c};
   simulated.weeks[0].values[63] = 22;
   simulated.weeks[1].values[63] = 22;
-  int offsets = 0;
   for (uint32_t ms = 0; ms < 4000; ms += 33) {
     Frame sample{};
     renderPlan(sample, heat, simulated, initialLayout, testFont, ms);
@@ -129,14 +131,9 @@ int main() {
       int first = -6;
       while (first <= 6 && !lit(sample, p.x - 7, p.y + first))
         ++first;
-      assert(first >= -6 && first <= -4);
-      if (i == 0)
-        offsets |= 1 << (first + 6);
-      else
-        assert(first == -5);
+      assert(first == -5);
     }
   }
-  assert(offsets == 7);
   Frame borders{};
   for (int i = 0; i < 5; ++i) {
     const int top = 8 + 24 * i;

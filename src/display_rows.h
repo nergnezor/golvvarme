@@ -205,67 +205,38 @@ inline void drawFire(Frame &frame, int top, uint32_t now) {
   }
 }
 
-inline float wallMotion(uint32_t now, unsigned room) {
-  const float t = (now % 12000) * (6.2831853f / 12000);
-  const float amplitude = 1.2f + 0.8f * sinf(3 * t + room * 2.1f);
-  return amplitude * sinf(38 * t + room * 1.7f);
-}
+inline void drawRooms(Frame &frame, const Layout &layout, const bool (&active)[N], uint32_t now) {
+  for (const auto &wall : walls)
+    for (int x = wall.x1; x <= wall.x2; ++x)
+      for (int y = wall.y1; y <= wall.y2; ++y)
+        dot(frame, x, y);
 
-inline void drawWalls(Frame &frame, const Layout &layout, const bool (&active)[N], uint32_t now) {
-  constexpr unsigned count = sizeof rooms / sizeof rooms[0];
-  float motion[count]{};
-  for (unsigned r = 0; r < count; ++r)
+  unsigned index = 0;
+  for (const Room &room : rooms) {
+    const unsigned phase = (now % 4800 + index++ * 739) % 4800;
+    bool warm = false;
     for (unsigned i = 0; i < N; ++i)
-      if (active[i] && rooms[r].contains(layout.zones[i])) {
-        motion[r] = wallMotion(now, r);
-        break;
-      }
+      warm |= active[i] && room.contains(layout.zones[i]);
+    if (!warm)
+      continue;
 
-  for (const auto &wall : walls) {
-    const bool vertical = wall.x1 == wall.x2;
-    const int fixed = vertical ? wall.x1 : wall.y1;
-    const int start = vertical ? wall.y1 : wall.x1;
-    const int end = vertical ? wall.y2 : wall.x2;
-    for (int pos = start; pos <= end; ++pos) {
-      int shift = 0;
-      for (unsigned r = 0; r < count; ++r) {
-        if (!motion[r])
-          continue;
-        const auto &room = rooms[r];
-        const int nearEdge = vertical ? room.left : room.top;
-        const int farEdge = vertical ? room.right : room.bottom;
-        if (fixed != nearEdge && fixed != farEdge)
-          continue;
-        const int lo = vertical ? room.top : room.left;
-        const int hi = vertical ? room.bottom : room.right;
-        if (pos <= lo || pos >= hi)
-          continue;
-        // Anchor corners and door jambs while the center of the wall flexes.
-        const float u = float(pos - lo) / (hi - lo);
-        shift = lroundf(motion[r] * 4 * u * (1 - u)) * (fixed == nearEdge ? -1 : 1);
-        break;
+    // Three rising wave fronts. Taper each one near the floor and ceiling.
+    const int height = room.bottom - room.top - 6;
+    if (height < 3)
+      continue;
+    const int mid = (room.left + room.right) / 2;
+    for (unsigned wave = 0; wave < 3; ++wave) {
+      const float t = ((phase + wave * 1600) % 4800) / 4800.0f;
+      const float fade = std::min(1.0f, 6.0f * std::min(t, 1.0f - t));
+      const int radius = int((room.right - room.left - 6) * 0.5f * fade);
+      if (radius < 2)
+        continue;
+      for (int dx = -radius; dx <= radius; ++dx) {
+        const float ripple = 1.65f * sinf(dx * 0.31f + 6.2831853f * t + wave * 2.0943951f);
+        Spot q{mid + dx, int(lroundf(room.bottom - 3 - height * t + ripple))};
+        if (room.contains(q) && q.y >= room.top + 2 && q.y <= room.bottom - 2)
+          dot(frame, q.x, q.y);
       }
-      const int minCoord = vertical ? 0 : 8;
-      const int maxCoord = vertical ? 63 : 127;
-      int limit = std::min({pos - start, end - pos, fixed - minCoord, maxCoord - fixed});
-      if (shift) {
-        for (const auto &p : layout.zones) {
-          const int distance = (vertical ? p.x : p.y) - fixed;
-          if (distance * shift <= 0)
-            continue;
-          const int gap = abs(distance) - (vertical ? 10 : 8);
-          const int along = abs(pos - (vertical ? p.y : p.x)) - (vertical ? 6 : 8);
-          limit = std::min(limit, std::max({0, gap, along}));
-        }
-        for (const auto &other : walls) {
-          if (vertical && other.y1 == other.y2 && other.x1 <= fixed && fixed <= other.x2)
-            limit = std::min(limit, abs(pos - other.y1));
-          if (!vertical && other.x1 == other.x2 && other.y1 <= fixed && fixed <= other.y2)
-            limit = std::min(limit, abs(pos - other.x1));
-        }
-      }
-      const int coord = fixed + std::max(-limit, std::min(limit, shift));
-      dot(frame, vertical ? coord : pos, vertical ? pos : coord);
     }
   }
 }
@@ -276,7 +247,7 @@ inline void renderPlan(Frame &frame, const Controller &state, const History &his
   bool active[N];
   for (unsigned i = 0; i < N; ++i)
     active[i] = heating(state, history, i);
-  drawWalls(frame, layout, active, now);
+  drawRooms(frame, layout, active, now);
 
   for (unsigned i = 0; i < N; ++i) {
     const auto &p = layout.zones[i];
@@ -286,8 +257,7 @@ inline void renderPlan(Frame &frame, const Controller &state, const History &his
     char text[8];
     temperature(text, history.weeks[i].values[63]);
     const int count = strlen(text);
-    const float phase = (now % 4000) * (6.2831853f / 4000) + i * 1.2f;
-    const int textY = p.y + (active[i] ? lroundf(sinf(phase)) : 0);
+    const int textY = p.y;
     if (count > 2)
       label(frame, p.x - 5, textY - 2, text, small);
     else
