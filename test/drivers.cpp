@@ -24,9 +24,18 @@ int main() {
   assert(!writes);
   relays.prepare(false);
   assert(!enabledPin[25] && writes == 5);
-  outputs.valve[2] = true;
-  relays.write(outputs);
-  assert(!high[21] && high[18] && high[19] && high[22] && high[23]);
+  const int channels[] = {18, 19, 21, 22, 23};
+  for (unsigned zone = 0; zone < N; ++zone) {
+    outputs.valve[zone] = true;
+    relays.write(outputs);
+    for (unsigned i = 0; i < N; ++i)
+      assert(enabledPin[channels[i]] && high[channels[i]] == (i != zone));
+    outputs.valve[zone] = false;
+    relays.write(outputs);
+    for (int pin : channels)
+      assert(high[pin]);
+    assert(!enabledPin[25]);
+  }
   relays.prepare(true);
   outputs.pump = true;
   relays.write(outputs);

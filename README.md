@@ -196,6 +196,8 @@ Kurvorna beräknas från kortets drifttid och börjar om vid omstart.
 | IN1–IN5 | 18, 19, 21, 22, 23 i ordning |
 | IN6 valfri pump | 25 |
 
+[Bänkprov och mätprotokoll för sex reläer](RELATEST.md)
+
 [Otronic OT2375-B18](https://www.otronic.nl/en/relay-module-5v-low-6-channel)
 anges som 5 V. Kontrollera nivåanpassning, matning och inaktivt läge vid
 reset och spänningsbortfall innan några laster ansluts. Utgångarna kan vara
