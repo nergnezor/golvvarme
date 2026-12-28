@@ -1,7 +1,7 @@
-# OLED + Matter med värmevågor
+# OLED + Matter med börvärde
 
-På en redan migrerad OLED + Matter-enhet med stoppad reglering installeras bara firmware.bin via webben. Behåll befintlig Matter-parkoppling. Byggd från 55cdb3fb468014c1f1d9308167d88b028c553963. GIF visar simulerade temperaturer.
+Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 35a30aca9d0aeca3b83378e9fe9a665c468a22ee. När temperaturerna skiljer sig visas börvärdet på ljus botten.
 
-![OLED](waves.gif)
+![OLED](target.gif)
 
-bridge.bin är endast för äldre OLED-layout. Följ anvisningarna i grenen oled-migration vid behov. Tabellbyte kan kräva USB-återställning.
+bridge.bin är endast för äldre layout. Se oled-migration om återställning och USB.
