@@ -1,9 +1,7 @@
-# OLED till OLED + Matter
+# OLED + Matter med värmevågor
 
-Experimentell migrering. Ej hårdvarutestad. Värmen måste vara stoppad. Säkerhetskopiera först och ha stabil ström och möjlighet till USB-återställning. Avbrott under tabellbyte kan hindra uppstart.
+På en redan migrerad OLED + Matter-enhet med stoppad reglering installeras bara firmware.bin via webben. Behåll befintlig Matter-parkoppling. Byggd från 55cdb3fb468014c1f1d9308167d88b028c553963. GIF visar simulerade temperaturer.
 
-1. Installera bridge.bin i OLED-webben. Upprepa med exakt samma fil endast om webben ber om det.
-2. Kontrollera status och bekräfta tabellbytet separat.
-3. När webben har verifierat den nya layouten installerar du firmware.bin för OLED + Matter.
+![OLED](waves.gif)
 
-Byggda av GitHub Actions från 662f363f187fd99bcefd9b282d04d1b622fe6d64 respektive 98154fb6c34f4e146cced0e56126caf1d9c5eb00.
+bridge.bin är endast för äldre OLED-layout. Följ anvisningarna i grenen oled-migration vid behov. Tabellbyte kan kräva USB-återställning.
