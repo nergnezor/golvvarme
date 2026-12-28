@@ -1,6 +1,6 @@
 # OLED + Matter med två vyer
 
-Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 9575c0431aba05ab7745873de0a902a6188f71ba. Webben visar planritning och sju dygn sida vid sida. Illustrationen använder exempeldata. På kortet växlar BOOT mellan de två vyerna.
+Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 3d8b2bd8d16e2484fd0b05db04f6f5b729777520. Webben visar planritning och sju dygn sida vid sida i svartvitt. Veckokurvorna fyller radhöjden. Illustrationen använder exempeldata. På kortet växlar BOOT mellan de två vyerna.
 
 ![OLED](preview.png)
 
