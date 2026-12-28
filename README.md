@@ -124,10 +124,10 @@ Använd alltid OLED-varianten vid OTA.
   provtagningen ger ett glapp i kurvan. Vid omstart börjar historiken om.
   `--` betyder att ett giltigt mätvärde saknas.
 
-Tryck kort på BOOT för att växla mellan planen och grafer för 7, 1 och 3 dygn.
+Tryck kort på BOOT för att växla mellan planen och veckografen.
 Hussymbolen visar att nästa tryck tar dig tillbaka till planen.
 Aktuellt intervall står bredvid driftläget. Rutan uppe till höger visar
-vad nästa tryck gör. `BOOT > 1D` betyder att nästa tryck visar ett dygn.
+vad nästa tryck gör. `BOOT > 7D` betyder att nästa tryck visar sju dygn.
 Rutan byter färg när knappen är nedtryckt. Håller du inne knappen i minst
 en sekund behåller du intervallet. EN startar om kortet med planen.
 Släpp BOOT före omstart så att kortet startar programmet.
@@ -167,11 +167,16 @@ om filen finns och frågar annars efter det.
 Skicka `{"cmd":"demo","enabled":true}` via USB i stoppat läge. Kortet sparar
 inställningen. Stäng av med `{"cmd":"demo","enabled":false}`.
 Demot visas bara när regleringen är spärrad, inga givare upptäcks och ingen
-zon har en givaradress. Regleringen och temperaturerna i `/api/status` använder
-alltid riktiga mätvärden.
+zon har en givaradress. Regleringen och fältet `c` i `/api/status` använder
+alltid riktiga mätvärden. Fälten `shown` och `heating` följer visningsläget.
 
-Webbsidan visar sju dygn från början. Välj 24 timmar eller tre dygn för att
-zooma in. Tryck på ett zonnamn ovanför grafen för att dölja eller visa kurvan.
+Webben visar två färglagda vektorbilder bredvid varandra på OLED-modellen.
+Planritningen har aktuella temperaturer i vitt och avvikande börvärden
+i zonens färg. Värmevågorna animeras lokalt i webbläsaren.
+Veckovyn använder samma historik som skärmen. `/api/week` ger fem rader
+med 64 värden per rad (float32 little endian, NaN för saknade värden).
+Sidan frågar efter status var tredje sekund när fliken är synlig.
+
 Plus och minus ändrar börvärdet med 0,5 °C. Skriv ett värde för att justera
 i steg om 0,1 °C. Sätt alla sparar samma börvärde utan att aktivera en zon.
 
