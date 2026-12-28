@@ -97,7 +97,10 @@ Använd alltid OLED-varianten vid OTA.
 
 * SSD1306 128×64 använder GPIO 5 för SDA och GPIO 4 för SCL på adress 0x3C.
 * **Anslut DS18B20 till GPIO 27 på OLED-kortet.** Reläerna har samma GPIO som i standardbygget.
-* Startvyn visar temperaturen i hela grader på nedre plan. Under
+* När aktuell och önskad temperatur skiljer sig vid en decimals precision
+  visas aktuell temperatur överst och börvärdet på ljus botten under.
+  I grafvyn står börvärdet till höger. Vid samma temperatur visas ett enda
+  stort värde i hela grader. Saknad mätning visas som två streck. Under
   **Placera zoner på OLED-skärmen** kan du flytta zonerna och spara
   placeringen på kortet. Placeringen styr inte vilken ventil som öppnas.
   Tre mjuka värmevågor stiger inom varje aktivt rum under en cykel på

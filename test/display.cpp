@@ -114,6 +114,14 @@ int main() {
   heat.out.pump = true;
   assert(heating(heat, simulated, 0) && !heating(heat, simulated, 1));
   const uint8_t blankFont[] = {0, 0, 3, 6, 0, 0};
+  assert(!showTarget(NAN, 21) && !showTarget(21, NAN));
+  assert(!showTarget(21.04f, 21) && !showTarget(21.5f, 21.5f));
+  assert(showTarget(20.9f, 21) && showTarget(21.1f, 21));
+  Frame pair{};
+  renderPlan(pair, heat, simulated, initialLayout, blankFont, 1000);
+  const Spot pos = initialLayout.zones[0];
+  assert(lit(pair, pos.x - 8, pos.y + 6));
+  heat.cfg.target[0] = 20.6f;
   Frame plan{};
   renderPlan(plan, heat, simulated, initialLayout, blankFont, 1000);
   for (const auto &p : initialLayout.zones)
@@ -121,6 +129,11 @@ int main() {
       for (int x = -8; x <= 8; ++x)
         assert(!lit(plan, p.x + x, p.y + y));
   const uint8_t testFont[] = {0, 0, 3, 6, '2', 1, 0x7c, 0x04, 0x7c};
+  heat.cfg.target[0] = 22;
+  Frame digits{};
+  reading(digits, 15, 20, 22, testFont, false);
+  reading(digits, 15, 27, 22, testFont, true);
+  assert(lit(digits, 8, 18) && !lit(digits, 8, 25) && lit(digits, 7, 25));
   simulated.weeks[0].values[63] = 22;
   simulated.weeks[1].values[63] = 22;
   for (uint32_t ms = 0; ms < 4000; ms += 33) {

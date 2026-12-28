@@ -46,6 +46,26 @@ inline void temperature(char (&text)[8], float t) {
     snprintf(text, sizeof text, "--");
 }
 
+inline bool showTarget(float actual, float target) {
+  return std::isfinite(actual) && targetOK(target) &&
+         lroundf(actual * 10) != lroundf(target * 10);
+}
+
+// Both rows fit the existing 17 by 13 pixel label area.
+inline void reading(Frame &frame, int x, int y, float c, const uint8_t *font, bool inverse) {
+  char text[8];
+  const int tenths = int(lroundf(c * 10));
+  if (tenths < -99 || tenths > 999)
+    temperature(text, c);
+  else
+    snprintf(text, sizeof text, "%s%d,%d", tenths < 0 ? "-" : "", abs(tenths) / 10, abs(tenths) % 10);
+  if (inverse)
+    for (int dy = -3; dy <= 3; ++dy)
+      for (int dx = -8; dx <= 8; ++dx)
+        dot(frame, x + dx, y + dy);
+  label(frame, x - int(strlen(text)) * 2 + 1, y - 2, text, font, 1, inverse);
+}
+
 constexpr unsigned spans[] = {7, 1, 3};
 constexpr unsigned spanCount = sizeof spans / sizeof spans[0];
 
@@ -254,8 +274,15 @@ inline void renderPlan(Frame &frame, const Controller &state, const History &his
     for (int y = -6; y <= 6; ++y)
       for (int x = -8; x <= 8; ++x)
         dot(frame, p.x + x, p.y + y, false);
+    const float actual = history.weeks[i].values[63];
+    const float target = state.cfg.target[i];
+    if (showTarget(actual, target)) {
+      reading(frame, p.x, p.y - 4, actual, small, false);
+      reading(frame, p.x, p.y + 3, target, small, true);
+      continue;
+    }
     char text[8];
-    temperature(text, history.weeks[i].values[63]);
+    temperature(text, actual);
     const int count = strlen(text);
     const int textY = p.y;
     if (count > 2)
@@ -296,11 +323,18 @@ inline void renderGraphs(Frame &frame, const Controller &state, const History &h
     return renderPlan(frame, state, history, layout, small, now);
   for (unsigned i = 0; i < N; ++i) {
     const int center = 20 + 24 * i;
-    char text[8];
-    temperature(text, history.weeks[i].values[63]);
-    constexpr int scale = 2;
-    const int width = (6 * int(strlen(text)) - 1) * scale;
-    label(frame, (64 - width) / 2, center - 2, text, large, scale, false, 11);
+    const float actual = history.weeks[i].values[63];
+    const float target = state.cfg.target[i];
+    if (showTarget(actual, target)) {
+      reading(frame, 22, center + 3, actual, small, false);
+      reading(frame, 41, center + 3, target, small, true);
+    } else {
+      char text[8];
+      temperature(text, actual);
+      constexpr int scale = 2;
+      const int width = (6 * int(strlen(text)) - 1) * scale;
+      label(frame, (64 - width) / 2, center - 2, text, large, scale, false, 11);
+    }
     if (heating(state, history, i)) {
       heatingBorder(frame, center - 12);
       drawFire(frame, center - 12, now);
