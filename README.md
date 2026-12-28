@@ -170,9 +170,11 @@ Demot visas bara när regleringen är spärrad, inga givare upptäcks och ingen
 zon har en givaradress. Regleringen och fältet `c` i `/api/status` använder
 alltid riktiga mätvärden. Fälten `shown` och `heating` följer visningsläget.
 
-Webben visar två färglagda vektorbilder bredvid varandra på OLED-modellen.
+Webben visar två svartvita vektorbilder bredvid varandra på OLED-modellen.
 Planritningen har aktuella temperaturer i vitt och avvikande börvärden
-i zonens färg. Värmevågorna animeras lokalt i webbläsaren.
+på vit botten. Värmevågorna animeras lokalt i webbläsaren.
+Veckokurvorna använder hela radhöjden med gemensam skala.
+Tryck på **Visa enbart kurvor i veckovyn** för att dölja siffrorna.
 Veckovyn använder samma historik som skärmen. `/api/week` ger fem rader
 med 64 värden per rad (float32 little endian, NaN för saknade värden).
 Sidan frågar efter status var tredje sekund när fliken är synlig.

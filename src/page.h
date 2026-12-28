@@ -44,9 +44,9 @@ form{justify-content:space-between}
 #firmware h2{margin:0}#firmware p,#progress{width:100%;margin:.2rem 0}
 #binary{max-width:100%;min-width:0}#install:disabled{opacity:.55;cursor:default}
 #progress{accent-color:var(--gold)}#updateNote{color:var(--gold)}
-#mirror{margin:1rem 0;padding:1rem;background:#12141f;border-radius:16px}
+#mirror{margin:1rem 0;padding:1rem;background:#000;border-radius:16px;color:white}
 #views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,24px);max-width: min(80svh,880px);margin:0 auto 1rem}
-#views h2{text-align:center;font-size:clamp(.69rem,3vw,1rem);margin:.1rem 0 .75rem}
+#views h2{color:white;text-align:center;font-size:clamp(.69rem,3vw,1rem);margin:.1rem 0 .75rem}
 #views svg{width:100%;display:block;overflow:visible}
 @media(max-width:540px){#mirror{padding:.75rem .4rem}}
 #views text{text-anchor:middle;font:700 8px system-ui;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
@@ -54,8 +54,12 @@ form{justify-content:space-between}
 #views .waves{animation:rise 3s linear infinite}
 @keyframes rise{to{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){#views .waves{animation:none}}
+#curves{display:block;margin:.8rem auto;background:#222;color:white;border:1px solid #888;text-transform:none;letter-spacing:0}
+#curves[aria-pressed=true]{background:white;color:black}
+#week.only .values{display:none}
+#week.only .trace{opacity:1}
 #weekNote:empty{display:none}
-#live,#weekNote{text-align:center;margin:0;color:#ccd1de}
+#live,#weekNote{text-align:center;margin:0;color:#ccc}
 #plan{--line:var(--violet);padding:1rem;background:#12141f;border-radius:16px;margin-top:1.5rem}
 #plan summary{cursor:pointer;color:var(--violet);font-weight:bold}
 #editor{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:1.5rem;margin-top:1rem}
@@ -73,7 +77,7 @@ form{justify-content:space-between}
 <div id="views">
 <div><h2>Planritning</h2><svg id="screen" viewBox="0 8 63 119" role="img" aria-label="Golvvärme per rum"></svg></div>
 <div><h2>7 dygn</h2><svg id="week" viewBox="0 8 63 119" role="img" aria-label="Temperatur senaste veckan"></svg></div>
-</div><p id="weekNote" role="status"></p>
+</div><button type="button" aria-pressed="false" id="curves">Visa enbart kurvor i veckovyn</button><p id="weekNote" role="status"></p>
 <p id="live" role="status">Hämtar planritning…</p></section>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
 <p id="pairing" hidden><a style="color:var(--violet)" href="/matter">Matter · Google Home och SmartThings →</a></p>
@@ -360,6 +364,11 @@ async function refresh(){
  })
  }catch{el('#state').textContent='Kontakt saknas · Värden kan vara gamla';el('#mirror').hidden=true}finally{refreshing=false}
 }
+el('#curves').onclick=()=>{
+ const hidden=el('#week').classList.toggle('only')
+ el('#curves').setAttribute('aria-pressed',String(hidden))
+ el('#curves').textContent=hidden?'Visa temperaturer på kurvorna':'Visa enbart kurvor i veckovyn'
+}
 let refreshing=false
 let current,geometry,historyData=null,readingWeek=false
 async function readWeek(){
@@ -396,27 +405,30 @@ function drawView(weekly){
  }
  if(weekly){
   const samples=(historyData||[]).map(row=>row.filter(Number.isFinite))
-  const span=Math.max(2,...samples.map(row=>Math.max(...row)-Math.min(...row)))
+  const span=Math.max(.1,...samples.map(row=>Math.max(...row)-Math.min(...row)))
   s.zones.forEach((z,i)=>{
-   const y=8.5+23.8*i,color=colors[i],value=fmt(z.shown),goal=fmt(z.target)
+   const y=8.5+23.8*i,color='white',value=fmt(z.shown),goal=fmt(z.target)
    const pair=z.shown!==null&&value!==goal
-   add(svg,'rect',{x:0,y,width:63,height:22.6,rx:2,fill:color,opacity:z.heating ? .17:.055})
-   add(svg,'text',{x:31.5,y:y+3.7,class:'roomName',fill:color},(z.heating?'● ':'')+Array.from(z.name).slice(0,24).join(''))
-   add(svg,'text',{x:pair?17:31.5,y:y+12.6,fill:'white'},value)
+   add(svg,'rect',{x:0,y,width:63,height:22.6,rx:2,fill:'#111',stroke:z.heating?'white':'#444','stroke-width':.35})
+   const trace=add(svg,'g',{class:'trace',opacity:.68})
+   const values=add(svg,'g',{class:'values'})
+   const ink={fill:'white',stroke:'#090909','stroke-width':.9,'paint-order':'stroke'}
+   add(values,'text',{x:31.5,y:y+4.4,class:'roomName',...ink},(z.heating?'● ':'')+Array.from(z.name).slice(0,24).join(''))
+   add(values,'text',{x:pair?17:31.5,y:y+15.2,...ink},value)
    if(pair){
-    add(svg,'rect',{x:34,y:y+5,width:24,height:9.5,rx:2,fill:color})
-    add(svg,'text',{x:46,y:y+12.6,fill:'#090b13'},goal)
+    add(values,'rect',{x:34,y:y+7.5,width:24,height:9.5,rx:2,fill:'white','fill-opacity':.89})
+    add(values,'text',{x:46,y:y+15.2,fill:'black'},goal)
    }
    if(!samples[i]?.length)return
    const middle=(Math.min(...samples[i])+Math.max(...samples[i]))/2
    let d='',pen='M'
    historyData[i].forEach((v,j)=>{
     if(!Number.isFinite(v)){pen='M';return}
-    const x=2+j*59/63,h=y+18.5-(v-middle)*6/span
-    if(pen==='M'||j===63)add(svg,'circle',{cx:x,cy:h,r:.58,fill:color})
+    const x=2+j*59/63,h=y+11.3-(v-middle)*20.6/span
+    if(pen==='M'||j===63)add(trace,'circle',{cx:x,cy:h,r:.58,fill:color})
     d+=pen+x+' '+h;pen='L'
    })
-   add(svg,'path',{d,fill:'none',stroke:color,'stroke-width':.45})
+   add(trace,'path',{d,fill:'none',stroke:color,'stroke-width':.45})
   })
   el('#weekNote').textContent=historyData||readingWeek?'':'Veckohistorik saknas'
   svg.dataset.frame=signature
@@ -424,7 +436,7 @@ function drawView(weekly){
  }
  const backdrop=add(svg,'g',{}),labels=add(svg,'g',{})
  s.zones.forEach((z,i)=>{
-  const color=colors[i], [x,y,room]=zoneBox(savedPoints[i],geometry.rooms)
+  const color='white', [x,y,room]=zoneBox(savedPoints[i],geometry.rooms)
   if(room){
    const [l,t,r,b]=room
    const rect={x:l+.6,y:t+.6,width:r-l-1.2,height:b-t-1.2}
@@ -445,12 +457,12 @@ function drawView(weekly){
   add(labels,'text',{x,y:y+(pair?-.5:3),fill:'#fff'},value)
   if(pair){
    add(labels,'rect',{x:x-12,y:y+2.5,width:24,height:10,rx:2,fill:color})
-   add(labels,'text',{x,y:y+10.3,fill:'#090b13'},goal)
+   add(labels,'text',{x,y:y+10.3,fill:'black'},goal)
   }
  })
  const d=geometry.walls.map(([a,b,c,d])=>'M'+a+' '+b+'L'+c+' '+d).join('')
- add(svg,'path',{d,stroke:'#bfc9df','stroke-width':.65,'stroke-linecap':'round'})
- el('#live').textContent=(s.demo?'Demo · ':'')+'Aktuell temperatur i vitt · Önskad i färg · Vågor visar värme'
+ add(svg,'path',{d,stroke:'white','stroke-width':.65,'stroke-linecap':'round'})
+ el('#live').textContent=(s.demo?'Demo · ':'')+'Önskad temperatur på vit botten · Vågor visar värme'
  svg.dataset.frame=signature
 }
 refresh()
