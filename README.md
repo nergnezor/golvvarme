@@ -1,6 +1,6 @@
-# OLED + Matter med börvärde
+# OLED + Matter med stora siffror och trappa
 
-Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 35a30aca9d0aeca3b83378e9fe9a665c468a22ee. När temperaturerna skiljer sig visas börvärdet på ljus botten.
+Installera endast firmware.bin på migrerat kort med stoppad reglering. Byggd från 3dce5d32d90bb7a2e88ab02f13b3e432049ddbd4. När temperaturerna skiljer sig visas börvärdet på ljus botten.
 
 ![OLED](target.gif)
 
