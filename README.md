@@ -97,40 +97,19 @@ Använd alltid OLED-varianten vid OTA.
 
 * SSD1306 128×64 använder GPIO 5 för SDA och GPIO 4 för SCL på adress 0x3C.
 * **Anslut DS18B20 till GPIO 27 på OLED-kortet.** Reläerna har samma GPIO som i standardbygget.
-* När aktuell och önskad temperatur skiljer sig vid en decimals precision
-  visas aktuell temperatur överst och börvärdet på ljus botten under.
-  Zon 4 ligger i korridoren och trappan syns nere till höger.
-  Båda använder samma stora siffror. Om flera zoner delar rum växlar
-  visningen mellan de två värdena i hela grader.
-  I grafvyn står börvärdet till höger. Vid samma temperatur visas ett enda
-  stort värde i hela grader. Saknad mätning visas som två streck. Under
-  **Placera zoner på OLED-skärmen** kan du flytta zonerna och spara
-  placeringen på kortet. Placeringen styr inte vilken ventil som öppnas.
-  Tre mjuka värmevågor stiger inom varje aktivt rum under en cykel på
-  4,8 sekunder. Väggar och temperaturer står stilla.
-* Grafvyn visar alla fem temperaturkurvor i en gemensam graf.
-  Kurvorna är förskjutna i höjdled från zon 1 överst till zon 5 nederst.
-  Alla kurvor använder samma temperaturskala.
-  Under varje kurva visas aktuell temperatur avrundad till hela grader.
-  Avrundningen gäller bara siffrorna på skärmen.
-  Bilden är vriden 90° moturs från liggande läge.
-* En ram med rundade hörn runt zonens kurva betyder att kortet har aktiverat
-  zonens ventil och eventuell styrd pump. Lågorna rör sig i ramens nedre
-  hörn. Kortet mäter inte vattenflödet.
-  I DEMO visas ramen när temperaturen
-  ligger minst 0,5 °C under börvärdet. Demot påverkar inga utgångar.
+* OLED och webb visar en planritning med sju dygns historik i varje rum.
+  Streckad mittlinje motsvarar dagens inställda börvärde för hela kurvan.
+  Skalan är symmetrisk per rum, minst en grad på båda sidor om målet.
+  Bara aktuell temperatur visas i siffror, avrundad till hela grader.
+  Inställningar och reglering behåller sin precision.
+* Vågorna längst ned i rummet betyder att ventilen och eventuell styrd
+  pump har aktiverats. I demo visas vågor minst en halv grad under målet.
+  Trappan visas med horisontella streck nere till höger.
+  Placera en zon per rum i webbredigeraren. Placeringen styr inte ventilerna.
 * Med riktiga givare sparar kortet 64 värden per zon och tidsintervall i RAM.
   Punkten längst till höger visar det senaste värdet. Ett avbrott vid
   provtagningen ger ett glapp i kurvan. Vid omstart börjar historiken om.
   `--` betyder att ett giltigt mätvärde saknas.
-
-Tryck kort på BOOT för att växla mellan planen och veckografen.
-Hussymbolen visar att nästa tryck tar dig tillbaka till planen.
-Aktuellt intervall står bredvid driftläget. Rutan uppe till höger visar
-vad nästa tryck gör. `BOOT > 7D` betyder att nästa tryck visar sju dygn.
-Rutan byter färg när knappen är nedtryckt. Håller du inne knappen i minst
-en sekund behåller du intervallet. EN startar om kortet med planen.
-Släpp BOOT före omstart så att kortet startar programmet.
 
 ### Egen planritning
 
@@ -170,16 +149,17 @@ Demot visas bara när regleringen är spärrad, inga givare upptäcks och ingen
 zon har en givaradress. Regleringen och fältet `c` i `/api/status` använder
 alltid riktiga mätvärden. Fälten `shown` och `heating` följer visningsläget.
 
-Webben visar två svartvita vektorbilder bredvid varandra på OLED-modellen.
-Planritningen har aktuella temperaturer i vitt och avvikande börvärden
-på vit botten. Värmevågorna animeras lokalt i webbläsaren.
-Veckokurvorna använder hela radhöjden med gemensam skala.
-Tryck på **Visa enbart kurvor i veckovyn** för att dölja siffrorna.
-Veckovyn använder samma historik som skärmen. `/api/week` ger fem rader
+Webben ritar den sammanlagda vyn i svartvitt som vektorgrafik.
+Värmevågorna animeras lokalt i webbläsaren.
+Planen använder samma historik som skärmen. `/api/week` ger fem rader
 med 64 värden per rad (float32 little endian, NaN för saknade värden).
 Sidan frågar efter status var tredje sekund när fliken är synlig.
 
-Plus och minus ändrar börvärdet med 0,5 °C. Skriv ett värde för att justera
+På startsidan finns bara planen. Minus och plus i respektive rum ändrar
+börvärdet med 0,5 °C och sparar direkt utan att ändra zonens aktivering.
+För inställningar, Matter och uppdateringar öppnar du `/?admin=1`.
+Om du använder servicelänk sätter du `?admin=1` precis före tecknet #.
+Dela aldrig servicelänken. I administrationen kan du skriva ett värde för att justera
 i steg om 0,1 °C. Sätt alla sparar samma börvärde utan att aktivera en zon.
 
 OLED-skärmen visar DEMO när temperaturerna är simulerade. Den räknar om

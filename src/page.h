@@ -45,8 +45,7 @@ form{justify-content:space-between}
 #binary{max-width:100%;min-width:0}#install:disabled{opacity:.55;cursor:default}
 #progress{accent-color:var(--gold)}#updateNote{color:var(--gold)}
 #mirror{margin:1rem 0;padding:1rem;background:#000;border-radius:16px;color:white}
-#views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,24px);max-width: min(80svh,880px);margin:0 auto 1rem}
-#views h2{color:white;text-align:center;font-size:clamp(.69rem,3vw,1rem);margin:.1rem 0 .75rem}
+#views{max-width:min(46svh,480px);margin:0 auto 1rem}
 #views svg{width:100%;display:block;overflow:visible}
 @media(max-width:540px){#mirror{padding:.75rem .4rem}}
 #views text{text-anchor:middle;font:700 8px system-ui;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
@@ -54,10 +53,6 @@ form{justify-content:space-between}
 #views .waves{animation:rise 3s linear infinite}
 @keyframes rise{to{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){#views .waves{animation:none}}
-#curves{display:block;margin:.8rem auto;background:#222;color:white;border:1px solid #888;text-transform:none;letter-spacing:0}
-#curves[aria-pressed=true]{background:white;color:black}
-#week.only .values{display:none}
-#week.only .trace{opacity:1}
 #weekNote:empty{display:none}
 #live,#weekNote{text-align:center;margin:0;color:#ccc}
 #plan{--line:var(--violet);padding:1rem;background:#12141f;border-radius:16px;margin-top:1.5rem}
@@ -71,13 +66,22 @@ form{justify-content:space-between}
 #savePlan:disabled{opacity:.5;cursor:default}#undoPlan{background:#293044;color:white;margin:.6rem 0}
 #planNote{color:var(--gold)}
 @media(max-width:600px){#editor{display:flex;flex-direction:column;gap:0}#floor{max-height:48vh}#zonePick{margin:.5rem 0}}
-</style><header><h1>Golvvärme</h1>
+body:not(.admin){background:black;padding:0;display:grid;min-height:100svh;place-items:center}
+body:not(.admin)>:not(#mirror):not(#feedback){display:none!important}
+body:not(.admin) #mirror{width:100%;margin:0;padding:0}
+body:not(.admin) #views{max-width:min(100%,52svh);margin:0 auto}
+body:not(.admin) #live{display:none}
+#feedback{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:#fff;color:#000;font-weight:bold;padding:.5rem 1rem;border-radius:1rem;text-align:center;z-index:3}
+#feedback:empty{display:none}
+.adjust{cursor:pointer;touch-action:manipulation;outline:none}
+.adjust:focus-visible circle,.adjust:active circle,.adjust.saved circle{fill:white}
+.adjust:focus-visible path,.adjust:active path,.adjust.saved path{stroke:black}
+.adjust[aria-disabled=true]{opacity:.36;cursor:default}
+</style><body><div id="feedback" role="status">Hämtar planritning…</div><header><h1>Golvvärme</h1>
 </header><p id="state">Hämtar status…</p>
 <section id="mirror" hidden>
-<div id="views">
-<div><h2>Planritning</h2><svg id="screen" viewBox="0 8 63 119" role="img" aria-label="Golvvärme per rum"></svg></div>
-<div><h2>7 dygn</h2><svg id="week" viewBox="0 8 63 119" role="img" aria-label="Temperatur senaste veckan"></svg></div>
-</div><button type="button" aria-pressed="false" id="curves">Visa enbart kurvor i veckovyn</button><p id="weekNote" role="status"></p>
+<div id="views"><svg id="screen" viewBox="0 8 63 119" role="group" aria-label="Planritning med veckokurvor och aktuell temperatur"></svg></div>
+<p id="weekNote" role="status"></p>
 <p id="live" role="status">Hämtar planritning…</p></section>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
 <p id="pairing" hidden><a style="color:var(--violet)" href="/matter">Matter · Google Home och SmartThings →</a></p>
@@ -103,6 +107,8 @@ form{justify-content:space-between}
 <textarea id="link" readonly hidden style="width:100%" rows="5"></textarea>
 <p id="result" role="status"></p></details>
 <script>
+const admin=new URLSearchParams(location.search).has('admin')
+document.body.classList.toggle('admin',admin)
 const delegated=location.pathname==='/service'
 const extra=delegated?{'X-Service':location.hash.slice(1)}:{}
 function apiFetch(url,opts={}){
@@ -217,11 +223,11 @@ async function loadPlan(s){
  if(!s.oledBuild||points||loadingPlan)return
  loadingPlan=true
  try{
-  const res=await apiFetch('/api/plan',{cache:'no-store'})
-  if(!res.ok)return
+  const res=await apiFetch('/api/plan',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+  if(!res.ok)throw Error()
   const plan=await res.json()
   savedPoints=plan.zones
-  geometry=plan;drawLive()
+  geometry=plan;el('#feedback').textContent='';drawLive()
   points=savedPoints.map(pair=>pair.slice())
   el('#walls').setAttribute('d',plan.walls.map(([a,b,c,d])=>'M'+a+' '+b+'L'+c+' '+d).join(''))
   s.zones.forEach((z,i)=>{
@@ -319,24 +325,29 @@ updateForm.onsubmit=async e=>{
  }
 }
 async function refresh(){
- if(uploading||refreshing)return
+ if(uploading||refreshing||saving)return
+ const generation=revision
  refreshing=true
  try{
- let r=await apiFetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error()
+ let r=await apiFetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error()
  let s=await r.json()
- if(uploading)return
+ if(uploading||generation!==revision)return
+ if(!s.oledBuild)document.body.classList.add("admin")
  key=s.nonce
  el('#pairing').hidden=!('matterReady' in s)
  el('#model').textContent=s.firmwareType==='golvvarme-oled-matter-v1'?'OLED + Matter':'esp32dev-oled'
  updateState(s)
- loadPlan(s).catch(()=>{})
+ loadPlan(s).catch(()=>{el('#feedback').textContent='Planritningen saknas'})
  if(s.oledBuild&&new URLSearchParams(location.search).get('updated')===s.oledBuild){
   history.replaceState(null,'','/')
   el('#notice').textContent='Uppdatering klar · '+s.oledBuild
  }
  el('#state').textContent=(s.armed?'Drift':'Spärrad')+' · Pump '+(!s.managed?'extern':s.pump?'på':'av')+(s.storage?'':' · Lagringsfel')
- current=s;drawView(false)
+ current=s
+ if(geometry)el('#feedback').textContent=''
+ drawLive()
  if(s.oledBuild)readWeek()
+ if(!admin&&s.oledBuild)return
  all.hidden=false
  if(!all.dataset.dirty&&!all.contains(document.activeElement)){
   all.elements.target.value=s.zones.every(z=>z.target===s.zones[0].target)?s.zones[0].target:''
@@ -356,20 +367,42 @@ async function refresh(){
  }
  const name=z.name==='Zon '+(i+1)?'Zon 0'+(i+1):z.name
  a.querySelector('b').textContent=name
- a.querySelector('output').textContent=z.shown===null?'Givarfel':temp(z.shown*10)
+ a.querySelector('output').textContent=z.shown===null?'Givarfel':fmt(z.shown)+' °C'
  a.querySelector('p').textContent=(s.demo?'Demo · ':'')+(z.valve?'Ventil på':z.demand?'Värmebehov':'Ventil av')
  a.querySelector('small').textContent=(s.demo?'Ingen givare kopplad':z.id)+' · Korrigering '+z.offset+' °C'
  let f=a.querySelector('form')
  if(!f.dataset.dirty&&!f.contains(document.activeElement)){f.elements.target.value=z.target;f.elements.enabled.checked=z.enabled}
  })
- }catch{el('#state').textContent='Kontakt saknas · Värden kan vara gamla';el('#mirror').hidden=true}finally{refreshing=false}
+ }catch{if(generation!==revision)return
+ el('#feedback').textContent='Kontakt saknas'
+ el('#state').textContent='Kontakt saknas · Värden kan vara gamla';el('#mirror').hidden=true}finally{refreshing=false}
 }
-el('#curves').onclick=()=>{
- const hidden=el('#week').classList.toggle('only')
- el('#curves').setAttribute('aria-pressed',String(hidden))
- el('#curves').textContent=hidden?'Visa temperaturer på kurvorna':'Visa enbart kurvor i veckovyn'
+let refreshing=false,saving=false,revision=0
+async function adjust(i,delta,button){
+ if(saving||uploading||button.getAttribute('aria-disabled')==='true')return
+ const target=Math.max(7,Math.min(28,Math.round((current.zones[i].target+delta)*10)/10))
+ saving=true;revision++
+ button.classList.add('saved')
+ try{
+  const response=await apiFetch('/api/zone',{method:'POST',headers:{'Content-Type':'application/json','X-Control':key},
+   body:JSON.stringify({zone:i+1,target}),signal:AbortSignal.timeout(6000)})
+  if(!response.ok)throw Error()
+  const next=await response.json()
+  if(Math.abs(next.zones[i].target-target)>.01)throw Error()
+  current=next
+  const focused=document.activeElement===button
+  drawLive()
+  const now=el('#'+button.id)
+  if(now){
+   if(focused)now.focus({preventScroll:true})
+   now.classList.add('saved');setTimeout(()=>now.classList.remove('saved'),260)
+  }
+  el('#feedback').textContent=''
+ }catch{
+  button.classList.remove('saved')
+  el('#feedback').textContent='Kunde inte bekräfta ändringen'
+ }finally{saving=false}
 }
-let refreshing=false
 let current,geometry,historyData=null,readingWeek=false
 async function readWeek(){
  if(readingWeek||uploading)return
@@ -383,18 +416,20 @@ async function readWeek(){
  }catch{historyData=null}
  finally{readingWeek=false;drawLive()}
 }
-const fmt=n=>n===null?'–':String(Math.round(n*10)/10).replace('.',',')
+const fmt=n=>!Number.isFinite(n)?'–':String(Math.sign(n)*Math.round(Math.abs(n)))
 function zoneBox([x,y],rooms){
  const bounds=rooms.find(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)
  if(!bounds)return [x,y,null]
  const [l,t,r,b]=bounds
- return [Math.max(l+13,Math.min(x,r-13)),Math.max(t+16,Math.min(y,b-16)),bounds]
+ return [Math.max(l+9,Math.min(x,r-9)),t+10,bounds]
 }
-function drawLive(){drawView(false);drawView(true)}
-function drawView(weekly){
+function traceY(value,target,mid,radius,span){
+ return mid-(value-target)*radius/span
+}
+function drawLive(){
  if(!current||!geometry)return
- const svg=el(weekly?'#week':'#screen'),s=current
- const signature=JSON.stringify([weekly,weekly&&(historyData||readingWeek),savedPoints,s.demo,s.zones.map(z=>[z.name,fmt(z.shown),fmt(z.target),z.heating])])
+ const svg=el('#screen'),s=current
+ const signature=JSON.stringify([historyData||readingWeek,savedPoints,s.demo,s.zones.map(z=>[z.name,fmt(z.shown),z.target,z.heating])])
  if(svg.dataset.frame===signature)return
  svg.replaceChildren()
  function add(parent,tag,attrs,text){
@@ -403,47 +438,30 @@ function drawView(weekly){
   if(text!==undefined)n.textContent=text
   parent.append(n);return n
  }
- if(weekly){
-  const samples=(historyData||[]).map(row=>row.filter(Number.isFinite))
-  const span=Math.max(.1,...samples.map(row=>Math.max(...row)-Math.min(...row)))
-  s.zones.forEach((z,i)=>{
-   const y=8.5+23.8*i,color='white',value=fmt(z.shown),goal=fmt(z.target)
-   const pair=z.shown!==null&&value!==goal
-   add(svg,'rect',{x:0,y,width:63,height:22.6,rx:2,fill:'#111',stroke:z.heating?'white':'#444','stroke-width':.35})
-   const trace=add(svg,'g',{class:'trace',opacity:.68})
-   const values=add(svg,'g',{class:'values'})
-   const ink={fill:'white',stroke:'#090909','stroke-width':.9,'paint-order':'stroke'}
-   add(values,'text',{x:31.5,y:y+4.4,class:'roomName',...ink},(z.heating?'● ':'')+Array.from(z.name).slice(0,24).join(''))
-   add(values,'text',{x:pair?17:31.5,y:y+15.2,...ink},value)
-   if(pair){
-    add(values,'rect',{x:34,y:y+7.5,width:24,height:9.5,rx:2,fill:'white','fill-opacity':.89})
-    add(values,'text',{x:46,y:y+15.2,fill:'black'},goal)
-   }
-   if(!samples[i]?.length)return
-   const middle=(Math.min(...samples[i])+Math.max(...samples[i]))/2
-   let d='',pen='M'
-   historyData[i].forEach((v,j)=>{
-    if(!Number.isFinite(v)){pen='M';return}
-    const x=2+j*59/63,h=y+11.3-(v-middle)*20.6/span
-    if(pen==='M'||j===63)add(trace,'circle',{cx:x,cy:h,r:.58,fill:color})
-    d+=pen+x+' '+h;pen='L'
-   })
-   add(trace,'path',{d,fill:'none',stroke:color,'stroke-width':.45})
-  })
-  el('#weekNote').textContent=historyData||readingWeek?'':'Veckohistorik saknas'
-  svg.dataset.frame=signature
-  return
- }
+ el('#weekNote').textContent=historyData||readingWeek?'':'Veckohistorik saknas'
  const backdrop=add(svg,'g',{}),labels=add(svg,'g',{})
+ if(s.demo||!s.armed)add(labels,'text',{x:46.5,y:90.5,class:'roomName',fill:'white',stroke:'black','stroke-width':.45,'paint-order':'stroke'},s.demo?'DEMO':'STOPP')
  s.zones.forEach((z,i)=>{
   const color='white', [x,y,room]=zoneBox(savedPoints[i],geometry.rooms)
   if(room){
    const [l,t,r,b]=room
    const rect={x:l+.6,y:t+.6,width:r-l-1.2,height:b-t-1.2}
    add(backdrop,'rect',{...rect,fill:color,opacity:z.heating ? .14:.05})
+   const mid=(t+b)/2,left=l+1.6,width=r-l-3.2
+   add(backdrop,'line',{x1:left,x2:r-1.6,y1:mid,y2:mid,stroke:'#bbb','stroke-width':.35,'stroke-dasharray':'1 1'})
+   const row=historyData?.[i]||[]
+   const span=Math.max(1,...row.filter(Number.isFinite).map(v=>Math.abs(v-z.target)))
+   let curve='',pen='M'
+   row.forEach((v,j)=>{
+    if(!Number.isFinite(v)){pen='M';return}
+    const px=left+j*width/63,py=traceY(v,z.target,mid,Math.max(1,(b-t)/2-12),span)
+    if(pen==='M'||j===63)add(backdrop,'circle',{cx:px,cy:py,r:.5,fill:color})
+    curve+=pen+px+' '+py;pen='L'
+   })
+   if(curve)add(backdrop,'path',{class:'trend',d:curve,fill:'none',stroke:color,'stroke-width':.45})
    if(z.heating){
     const id='waves'+i
-    add(add(backdrop,'clipPath',{id}),'rect',rect)
+    add(add(backdrop,'clipPath',{id}),'rect',{...rect,y:b-9,height:8})
     const group=add(backdrop,'g',{'clip-path':'url(#'+id+')'})
     let d=''
     for(let row=t;row<b+12;row+=8)
@@ -451,18 +469,27 @@ function drawView(weekly){
     add(group,'path',{d,class:'waves',fill:'none',stroke:color,'stroke-width':.55,opacity:.32})
    }
   }
-  const value=fmt(z.shown),goal=fmt(z.target),pair=z.shown!==null&&value!==goal
-  const name=Array.from(z.name)
-  add(labels,'text',{x,y:y-11,class:'roomName',fill:color},name.length>14?name.slice(0,13).join('')+'…':z.name)
-  add(labels,'text',{x,y:y+(pair?-.5:3),fill:'#fff'},value)
-  if(pair){
-   add(labels,'rect',{x:x-12,y:y+2.5,width:24,height:10,rx:2,fill:color})
-   add(labels,'text',{x,y:y+10.3,fill:'black'},goal)
+  if(!admin){
+   for(const direction of [-1,1]){
+    const cx=room?(direction<0?room[0]+6:room[2]-6):x+direction*5
+    const cy=room?room[3]-6:y+5
+    const group=add(labels,'g',{id:'adjust'+i+(direction<0?'minus':'plus'),class:'adjust',role:'button',tabindex:0,
+     'aria-label':(direction<0?'Sänk ':'Höj ')+z.name+' en halv grad',
+     'aria-disabled':direction<0?z.target<=7:z.target>=28,transform:'translate('+cx+' '+cy+')'})
+    add(group,'rect',{x:-5,y:-5,width:10,height:10,fill:'transparent'})
+    add(group,'circle',{r:3.85,fill:'black',stroke:'white','stroke-width':.32})
+    add(group,'path',{d:direction<0?'M-1.7 0H1.7':'M-1.7 0H1.7M0 -1.7V1.7',stroke:'white','stroke-width':.55,'stroke-linecap':'round'})
+    group.onclick=()=>adjust(i,direction*.5,group)
+    group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)group.onclick()}}
+   }
   }
+  const name=Array.from(z.name)
+  add(labels,'text',{x,y:y-5.8,class:'roomName',fill:color},name.length>14?name.slice(0,13).join('')+'…':z.name)
+  add(labels,'text',{x,y:y+2.2,fill:color},fmt(z.shown))
  })
  const d=geometry.walls.map(([a,b,c,d])=>'M'+a+' '+b+'L'+c+' '+d).join('')
  add(svg,'path',{d,stroke:'white','stroke-width':.65,'stroke-linecap':'round'})
- el('#live').textContent=(s.demo?'Demo · ':'')+'Önskad temperatur på vit botten · Vågor visar värme'
+ el('#live').textContent=(s.demo?'Demo · ':'')+'Sju dygn · Streckad linje visar måltemperaturen · Vågor visar värme'
  svg.dataset.frame=signature
 }
 refresh()

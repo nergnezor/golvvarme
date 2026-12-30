@@ -31,17 +31,14 @@ bool refreshDisplay() {
   }
   static Frame frame;
   memset(frame, 0, sizeof frame);
-  static History history[spanCount];
-  static GraphButton button;
+  static History history;
   const uint32_t now = clockMs();
-  button.poll(now, digitalRead(0) == LOW);
   const auto state = runtime.snapshot();
   const bool demo = showDemo(state, demoRequested);
   const float hour = demoHour();
-  for (unsigned i = 0; i < spanCount; ++i)
-    history[i].update(state, demo, now, hour, spans[i]);
-  renderGraphs(frame, state, history[button.selected % spanCount], button, System5x7,
-               newbasic3x5, now, currentLayout());
+  history.update(state, demo, now, hour);
+  label(frame, 0, 0, demo ? "DEMO" : state.armed ? "DRIFT" : "STOPP", newbasic3x5);
+  renderPlan(frame, state, history, currentLayout(), newbasic3x5, now);
   if (!initialized) {
     const uint8_t command[] = {SSD1306_SETCONTRAST, 127};
     if (!oledWrite(0, command, sizeof command))
@@ -57,7 +54,7 @@ bool refreshDisplay() {
   portENTER_CRITICAL(&mirrorLock);
   memcpy(mirror, frame, sizeof mirror);
   for (unsigned i = 0; i < N; ++i)
-    memcpy(weekData[i], history[0].weeks[i].values, sizeof weekData[i]);
+    memcpy(weekData[i], history.weeks[i].values, sizeof weekData[i]);
   mirrorTime = sent;
   mirrorOK = true;
   portEXIT_CRITICAL(&mirrorLock);
@@ -92,7 +89,6 @@ void displayTask(void *) {
 void startDisplay() {
   if (Wire.setBufferSize(1025) < 1025 || !Wire.begin(5, 4, 400000))
     return;
-  pinMode(0, INPUT_PULLUP);
   Wire.setTimeOut(55);
   if (xTaskCreatePinnedToCore(displayTask, "oled", 6144, nullptr, 2, nullptr, 1) != pdPASS)
     Serial.println("OLED task failed");

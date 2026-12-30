@@ -10,7 +10,8 @@ page = Path("src/page.h").read_text()
 assert "showOLED" not in page and "chart" not in page
 helpers = page[page.index("const fmt="):page.index("function drawLive")]
 subprocess.run(["node"], input=helpers + """
-if(fmt(null)!=='–'||fmt(21.22)!=='21,2'||fmt(21)!=='21')throw Error('format')
+if(fmt(null)!=='–'||fmt(21.22)!=='21'||fmt(20.5)!=='21'||fmt(-2.5)!=='-3'||fmt(21)!=='21')throw Error('format')
+if(traceY(21,21,30,7,2)!==30||traceY(23,21,30,7,2)!==23)throw Error('midpoint')
 const [x,y]=zoneBox([33,50],[[31,48,62,86]])
-if(x!==44||y!==64)throw Error('corridor')
+if(x!==40||y!==58)throw Error('corridor')
 """, text=True, check=True)
