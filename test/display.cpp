@@ -117,10 +117,14 @@ int main() {
   trace.values[63] = 20;
   Frame chart{};
   roomTrace(chart, rooms[0], trace, 21);
-  assert(lit(chart, 3, 23) && lit(chart, 29, 35));
+  assert(lit(chart, 3, 25) && lit(chart, 29, 33));
   assert(lit(chart, 15, 29) && !lit(chart, 16, 29));
   for (int y = 0; y < 128; ++y)
     if (y != 29) assert(!lit(chart, 15, y));
+  Frame scale{};
+  assert(plotY(scale, 5, 20, 7, 1) == 16);
+  assert(plotY(scale, 5, 20, 10, 1) == 16);
+  assert(plotY(scale, 5, 20, 7, -4) == 27 && lit(scale, 5, 26));
   History history;
   for (unsigned h = 0; h <= weekHours; ++h) {
     history.update(state, true, h * 3600000u, h);

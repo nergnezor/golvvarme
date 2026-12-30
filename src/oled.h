@@ -38,7 +38,12 @@ bool refreshDisplay() {
   const float hour = demoHour();
   history.update(state, demo, now, hour);
   label(frame, 0, 0, demo ? "DEMO" : state.armed ? "DRIFT" : "STOPP", newbasic3x5);
-  renderPlan(frame, state, history, currentLayout(), newbasic3x5, now);
+  if(now%20000>=10000){
+    label(frame,19,0,"-7D",newbasic3x5);
+    label(frame,34,0,"--MAL",newbasic3x5);
+    label(frame,56,0,"NU",newbasic3x5);
+    renderWeek(frame,state,history,newbasic3x5);
+  } else renderPlan(frame, state, history, currentLayout(), newbasic3x5, now);
   if (!initialized) {
     const uint8_t command[] = {SSD1306_SETCONTRAST, 127};
     if (!oledWrite(0, command, sizeof command))

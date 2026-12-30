@@ -134,6 +134,15 @@ inline void drawRooms(Frame &frame, const Layout &layout, const bool (&active)[N
   }
 }
 
+// Both views use four pixels per degree. Thicken clipped samples inward.
+inline int plotY(Frame &frame, int x, int mid, int radius, float delta) {
+  const float offset = delta * 4.f;
+  if (fabsf(offset) <= radius) return mid - int(lroundf(offset));
+  const int sign = offset > 0 ? 1 : -1;
+  dot(frame, x, mid - sign * (radius - 1));
+  return mid - sign * radius;
+}
+
 // The dotted reference is always the current setpoint. Gaps break the trace.
 inline void roomTrace(Frame &frame, const Room &room, const Week &week, float target) {
   const int left = room.left + 2, right = room.right - 2;
@@ -141,9 +150,10 @@ inline void roomTrace(Frame &frame, const Room &room, const Week &week, float ta
   const int radius = std::min(mid - room.top - 14, room.bottom - mid - 10);
   if (radius < 1 || right <= left || !targetOK(target)) return;
   for (int x = left; x <= right; x += 3) dot(frame, x, mid);
-  float span = 1;
-  for (float v : week.values)
-    if (std::isfinite(v)) span = fmaxf(span, fabsf(v - target));
+  if (radius >= 4) {
+    dot(frame, left, mid - 4);
+    dot(frame, left, mid + 4);
+  }
   int previous = -1;
   for (int j = 0; j < 64; ++j) {
     const float v = week.values[j];
@@ -152,7 +162,7 @@ inline void roomTrace(Frame &frame, const Room &room, const Week &week, float ta
       continue;
     }
     const int x = left + (j * (right - left) + 31) / 63;
-    const int y = mid - int(lroundf((v - target) * radius / span));
+    const int y = plotY(frame, x, mid, radius, v - target);
     if (previous >= 0)
       while (previous != y) {
         dot(frame, x, previous);
@@ -173,6 +183,33 @@ inline Spot numberSpot(const Layout &layout, unsigned zone) {
     return {std::max(room.left + 9, std::min(room.right - 9, p.x)),room.top + 7};
   }
   return p;
+}
+
+inline void renderWeek(Frame &frame,const Controller &state,const History &history,const uint8_t *font) {
+  for (int i=0;i<5;i++) {
+    const auto &row=history.weeks[i].values;
+    const int mid=20+i*24;
+    char zone[]={char('1'+i),0};
+    label(frame,0,mid-2,zone,font);
+    float low=INFINITY, high=-INFINITY;
+    for(float v:row) if(std::isfinite(v)){low=fminf(low,v);high=fmaxf(high,v);}
+    if(low>high){label(frame,30,mid-2,"--",font);continue;}
+    const float center=state.cfg.target[i];
+    if(!targetOK(center))continue;
+
+    for(int x=5;x<64;x+=3)dot(frame,x,mid);
+    for(int offset=-8;offset<=8;offset+=4) {
+      dot(frame,4,mid+offset);
+      if(offset!=0)dot(frame,3,mid+offset);
+    }
+    int prev=-1;
+    for(int j=0;j<64;j++){
+      if(!std::isfinite(row[j])){prev=-1;continue;}
+      int x=5+(j*58+31)/63, y=plotY(frame, x, mid, 10, row[j]-center);
+      if(prev>=0)while(prev!=y){dot(frame,x,prev);prev+=prev<y?1:-1;}
+      dot(frame,x,y);prev=y;
+    }
+  }
 }
 
 inline void renderPlan(Frame &frame, const Controller &state, const History &history,

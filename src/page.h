@@ -77,10 +77,25 @@ body:not(.admin) #live{display:none}
 .adjust:focus-visible circle,.adjust:active circle,.adjust.saved circle{fill:white}
 .adjust:focus-visible path,.adjust:active path,.adjust.saved path{stroke:black}
 .adjust[aria-disabled=true]{opacity:.36;cursor:default}
+#views{display:grid;align-items:center;gap:1rem;grid-template-columns:minmax(0,1fr)}
+#week.only .values{display:none}
+#week.only .trace{opacity:1}
+#curves{display:block;margin:.25rem auto;background:black;color:white;border:1px solid #666}
+@media(min-width:740px){
+body:not(.admin) #views{max-width:min(100%,82svh);grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.key{text-align:center;font:500 clamp(13px,1.8svh,17px)/1.45 system-ui;color:#ddd;margin:.3rem auto}
+.key i{display:inline-block;width:1.6em;border-top:2px solid white;vertical-align:middle}
+.key .dash{border-top-style:dashed}
+#series{font-weight:700;color:white}
+#views #week text{font:600 2.45px system-ui;letter-spacing:0;fill:white}
+#views #week .axis{font-size:2.1px;fill:#bbb}
+#week .trace{opacity:1}
 </style><body><div id="feedback" role="status">Hämtar planritning…</div><header><h1>Golvvärme</h1>
 </header><p id="state">Hämtar status…</p>
 <section id="mirror" hidden>
-<div id="views"><svg id="screen" viewBox="0 8 63 119" role="group" aria-label="Planritning med veckokurvor och aktuell temperatur"></svg></div>
+<div id="views"><div><svg id="screen" viewBox="0 8 63 119" role="group" aria-label="Planritning med veckokurvor och aktuell temperatur"></svg><div class="key">Rumstemperatur · 7 dygn → nu<br>Streckad linje = mål · Skalstreck = 1 °C<br>Vågor betyder att värmen är på.</div></div><div><div class="key" id="series"></div><div class="key"><i></i> Rumstemperatur　<i class="dash"></i> Mål nu<br>1 ruta = 1 °C × 1 dygn · Tjock kurva vid kanten = utanför skalan</div><svg id="week" viewBox="0 0 63 134" role="img" aria-label="Temperatur senaste veckan"></svg>
+<button type="button" id="curves" aria-pressed="false">Dölj siffror</button></div></div>
 <p id="weekNote" role="status"></p>
 <p id="live" role="status">Hämtar planritning…</p></section>
 <form id="all" hidden><strong>Alla zoner</strong><span class="control"></span><button type="submit">Sätt alla</button></form>
@@ -423,10 +438,67 @@ function zoneBox([x,y],rooms){
  const [l,t,r,b]=bounds
  return [Math.max(l+9,Math.min(x,r-9)),t+10,bounds]
 }
-function traceY(value,target,mid,radius,span){
- return mid-(value-target)*radius/span
+function traceY(value,target,mid,radius){
+ return mid-Math.max(-radius,Math.min(radius,(value-target)*3))
+
+}
+function drawWeekly(){
+ if(!current||!geometry)return
+ const svg=el('#week'),s=current
+ const signature=JSON.stringify([(historyData||readingWeek),savedPoints,s.demo,s.zones.map(z=>[z.name,fmt(z.shown),fmt(z.target),z.heating])])
+ if(svg.dataset.frame===signature)return
+ svg.replaceChildren()
+ function add(parent,tag,attrs,text){
+  const n=document.createElementNS('http://www.w3.org/2000/svg',tag)
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v)
+  if(text!==undefined)n.textContent=text
+  parent.append(n);return n
+ }
+ {
+  el('#series').textContent=s.demo?'7 dygn · Simulerade temperaturer':'Rumstemperatur · 7 dygn'
+  const degrees=v=>Number.isFinite(v)?String(Math.round(v*10)/10).replace('.',',')+'°':'–'
+  const caption=(x,y,text,anchor='middle',cls='axis',parent=svg)=>
+   add(parent,'text',{x,y,class:cls,style:'text-anchor:'+anchor},text)
+  s.zones.forEach((z,i)=>{
+   const y=27*i,mid=y+13
+   const row=historyData?.[i]||[],samples=row.filter(Number.isFinite)
+   add(svg,'rect',{x:0,y:y+4.5,width:63,height:17,rx:1,fill:'#131313'})
+   const values=add(svg,'g',{class:'values'})
+   caption(1,y+3,(z.heating?'● ':'')+Array.from(z.name).slice(0,12).join(''),'start','zone')
+   caption(62,y+3,'Nu '+degrees(z.shown)+'   Mål '+degrees(z.target),'end','reading',values)
+   for(const step of [-2,-1,0,1,2]){
+    const gy=mid-step*3
+    caption(7.7,gy+.73,degrees(z.target+step),'end','axis degree')
+    if(step===0)continue
+    add(svg,'line',{x1:9,x2:61,y1:gy,y2:gy,stroke:'#383838','stroke-width':.18})
+   }
+   for(let j=1;j<7;j++){
+    const x=9+j*52/7
+    add(svg,'line',{x1:x,x2:x,y1:y+5,y2:y+21,stroke:'#383838','stroke-width':.18})
+   }
+   add(svg,'line',{class:'goal',x1:9,x2:61,y1:mid,y2:mid,stroke:'#bbb','stroke-width':.3,'stroke-dasharray':'1 1'})
+   caption(9,y+24,'−7 dygn','start')
+   caption(62,y+24,'Nu','end')
+   if(!samples.length){caption(33,y+24,'Inga mätvärden');return}
+   caption(32,y+24,'Min '+degrees(Math.min(...samples))+'   Max '+degrees(Math.max(...samples)),'middle','axis',values)
+   const trace=add(svg,'g',{class:'trace'}),color='white'
+   let d='',pen='M'
+   historyData[i].forEach((v,j)=>{
+    if(!Number.isFinite(v)){pen='M';return}
+    const x=9+j*52/63,h=traceY(v,z.target,mid,7.8)
+    if(Math.abs(v-z.target)*3>7.8)add(trace,'circle',{cx:x,cy:h,r:.68,fill:color})
+    if(pen==='M'||j===63)add(trace,'circle',{cx:x,cy:h,r:.58,fill:color})
+    d+=pen+x+' '+h;pen='L'
+   })
+   add(trace,'path',{d,fill:'none',stroke:color,'stroke-width':.45})
+  })
+  el('#weekNote').textContent=historyData||readingWeek?'':'Veckohistorik saknas'
+  svg.dataset.frame=signature
+  return
+ }
 }
 function drawLive(){
+ drawWeekly()
  if(!current||!geometry)return
  const svg=el('#screen'),s=current
  const signature=JSON.stringify([historyData||readingWeek,savedPoints,s.demo,s.zones.map(z=>[z.name,fmt(z.shown),z.target,z.heating])])
@@ -449,12 +521,15 @@ function drawLive(){
    add(backdrop,'rect',{...rect,fill:color,opacity:z.heating ? .14:.05})
    const mid=(t+b)/2,left=l+1.6,width=r-l-3.2
    add(backdrop,'line',{x1:left,x2:r-1.6,y1:mid,y2:mid,stroke:'#bbb','stroke-width':.35,'stroke-dasharray':'1 1'})
+   if(b-t>=30)for(const dy of [-3,3])
+    add(backdrop,'path',{d:'M'+(left-.65)+' '+(mid+dy)+'h1.3',stroke:'#ccc','stroke-width':.35})
    const row=historyData?.[i]||[]
-   const span=Math.max(1,...row.filter(Number.isFinite).map(v=>Math.abs(v-z.target)))
    let curve='',pen='M'
    row.forEach((v,j)=>{
     if(!Number.isFinite(v)){pen='M';return}
-    const px=left+j*width/63,py=traceY(v,z.target,mid,Math.max(1,(b-t)/2-12),span)
+    const px=left+j*width/63,radius=Math.max(1,(b-t)/2-12)
+    const py=traceY(v,z.target,mid,radius)
+    if(Math.abs(v-z.target)*3>radius)add(backdrop,'circle',{cx:px,cy:py,r:.68,fill:color})
     if(pen==='M'||j===63)add(backdrop,'circle',{cx:px,cy:py,r:.5,fill:color})
     curve+=pen+px+' '+py;pen='L'
    })
@@ -491,6 +566,11 @@ function drawLive(){
  add(svg,'path',{d,stroke:'white','stroke-width':.65,'stroke-linecap':'round'})
  el('#live').textContent=(s.demo?'Demo · ':'')+'Sju dygn · Streckad linje visar måltemperaturen · Vågor visar värme'
  svg.dataset.frame=signature
+}
+el('#curves').onclick=function(){
+ const only=el('#week').classList.toggle('only')
+ this.setAttribute('aria-pressed',String(only))
+ this.textContent=only?'Visa siffror':'Dölj siffror'
 }
 refresh()
 setInterval(()=>{if(!document.hidden)refresh()},3000)
